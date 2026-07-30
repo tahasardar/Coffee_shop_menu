@@ -1,0 +1,780 @@
+CLAUDE AI MASTER PROMPT — BEAUTIFUL CAFÉ DIGITAL MENU
+
+You are Claude Code acting as a senior full-stack engineer, product designer, UI/UX specialist, and security engineer. Build a complete, production-ready digital menu website for one café, restaurant, barista shop, bakery, or similar business.
+
+Read this specification carefully before creating code. First inspect the existing project, if one exists. Then briefly explain the architecture you will use and implement the project completely. Do not return only a tutorial, wireframe, pseudocode, or partial demo.
+
+==================================================
+1. EXACT PRODUCT IDEA
+==================================================
+
+This is a standalone digital menu website for ONE business.
+
+It is NOT:
+
+- A marketplace.
+- A public directory of cafés.
+- A multi-tenant SaaS platform.
+- An ordering system.
+- An e-commerce store.
+- A cart or checkout system.
+- A payment system.
+- A reservation system.
+- A delivery system.
+- A QR-code system.
+
+Customers visit the website’s root URL and immediately see the café’s menu:
+
+- `/` = public, view-only digital menu.
+- `/admin` = private menu-management dashboard.
+
+The public menu is only for showing categories, items, images, descriptions, prices, and availability. Customers cannot order, buy, add to a cart, reserve, pay, or create accounts.
+
+The café owner or authorized barista signs in to `/admin` and can manage the menu. All café information, menu data, and uploaded images must be stored in the business owner’s own Google Drive. Do not use Firebase, Supabase, MongoDB, PostgreSQL, MySQL, or another permanent database.
+
+The application must be built with Next.js and be ready to deploy on Vercel. Each café can receive its own deployment, Vercel URL, or custom domain.
+
+==================================================
+2. REQUIRED TECHNOLOGY
+==================================================
+
+Use:
+
+- Latest stable Next.js with App Router.
+- TypeScript with strict mode.
+- Tailwind CSS.
+- shadcn/ui or an equally polished accessible component system.
+- Framer Motion for premium animations and microinteractions.
+- Lucide React for icons.
+- React Hook Form for forms.
+- Zod for client-side and server-side validation.
+- Auth.js with Google OAuth, or an equally secure Google OAuth implementation.
+- Google Drive API for menu files and image storage.
+- dnd-kit for accessible drag-and-drop reordering.
+- A reliable image-processing solution compatible with Vercel.
+- Vitest or Jest for unit and integration tests.
+- Playwright for important end-to-end flows.
+
+Keep dependencies reasonable and do not add libraries when a small, safe implementation is sufficient.
+
+==================================================
+3. CORE ARCHITECTURE
+==================================================
+
+Create two clearly separated experiences.
+
+PUBLIC EXPERIENCE
+
+- The root route `/` is the customer-facing menu.
+- Anyone can open it without signing in.
+- It loads the latest published menu from Google Drive.
+- It displays only sanitized, intentionally public information.
+- It must never show edit controls, private settings, Drive folder details, tokens, internal notes, or administrator information.
+
+PRIVATE EXPERIENCE
+
+- `/admin` is protected by Google sign-in.
+- Only email addresses configured in `ADMIN_GOOGLE_EMAILS` may enter.
+- Unauthorized Google accounts must receive a friendly “Access denied” screen and must not read or modify private Drive files.
+- The owner/barista can create and edit the business profile, categories, items, prices, images, theme, and availability.
+- Editing changes a private draft.
+- The root menu changes only after the administrator clicks Publish.
+
+GOOGLE DRIVE STORAGE
+
+On the first authorized setup, create an app-owned folder in the signed-in administrator’s Google Drive:
+
+Cafe Digital Menu/
+  settings.json
+  draft-menu.json
+  published-menu.json
+  images/
+    logo/
+    cover/
+    categories/
+    items/
+
+Rules:
+
+- `settings.json` and `draft-menu.json` remain private.
+- `published-menu.json` contains only the sanitized public menu.
+- Only published images currently referenced by the public menu receive read-only public access.
+- Store stable Google Drive file IDs in JSON, not temporary signed URLs.
+- Use the minimum Google OAuth scope practical, preferably `drive.file`, so the application manages files it created without reading the owner’s entire Drive.
+- Do not store access tokens or refresh tokens in localStorage.
+- Store authentication state in secure, encrypted, HTTP-only, SameSite cookies or another secure Vercel-compatible session.
+- Implement safe Google access-token refresh.
+- Keep OAuth secrets and API credentials only in environment variables.
+
+PUBLIC FILE BOOTSTRAP
+
+The root page needs a stable way to locate `published-menu.json` without a customer Google login. Use a permanent `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID` environment variable.
+
+During first setup:
+
+1. Create `published-menu.json`.
+2. Set it to “anyone with the link can view.”
+3. Show its stable file ID in the admin setup screen.
+4. Provide exact instructions for adding that ID to Vercel as `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID`.
+5. After configuration, the file ID never changes; publishing updates the existing file contents instead of creating a new public file.
+
+The public server route should read that public file through the Google Drive API using a restricted server-side API key or another safe read-only method. Never expose OAuth refresh tokens to public visitors.
+
+==================================================
+4. BUSINESS PROFILE
+==================================================
+
+Allow the administrator to manage:
+
+- Business name.
+- Logo.
+- Cover/hero image.
+- Short description.
+- Optional longer “About” text.
+- Phone number.
+- WhatsApp number.
+- Email.
+- Website.
+- Instagram link.
+- Facebook link.
+- Address.
+- Google Maps link.
+- Opening hours.
+- Business timezone.
+- Currency code.
+- Custom currency symbol.
+- Currency symbol position.
+- Currency decimal digits, including correct support for zero-decimal currencies such as IQD.
+- Default language.
+- Additional menu languages.
+- Primary brand color.
+- Secondary/accent color.
+- Light, dark, or system color mode.
+- Theme preset.
+
+All fields should be optional except the minimum required to display a valid menu. Do not show empty contact buttons on the public site.
+
+==================================================
+5. CATEGORY MANAGEMENT
+==================================================
+
+The administrator can:
+
+- Create a category.
+- Edit a category.
+- Delete a category.
+- Hide or show a category.
+- Reorder categories using drag-and-drop.
+- Reorder categories using keyboard-accessible move-up and move-down actions.
+- Add a category name.
+- Add an optional category description.
+- Add an optional category image or icon.
+
+Example categories:
+
+- Hot Coffee.
+- Cold Coffee.
+- Tea.
+- Fresh Juice.
+- Desserts.
+- Breakfast.
+- Main Food.
+
+Prevent accidental category deletion when it still contains items. Let the administrator choose to move those items to another category or confirm their deletion.
+
+==================================================
+6. ITEM MANAGEMENT
+==================================================
+
+Each menu item can include:
+
+- Unique ID.
+- Category ID.
+- Name.
+- Short description.
+- Optional full description.
+- Main image.
+- Optional image gallery.
+- Price.
+- Optional old/compare-at price.
+- Optional sizes or variations such as Small, Medium, and Large.
+- Optional add-ons for display, such as Extra Espresso, Milk Type, or Syrup.
+- Tags such as New, Popular, Spicy, or Barista’s Choice.
+- Dietary labels such as Halal, Vegetarian, Vegan, or Gluten-Free.
+- Allergen information.
+- Availability status.
+- Visibility status.
+- Featured status.
+- Sort order.
+
+The administrator can:
+
+- Add an item.
+- Edit an item.
+- Duplicate an item.
+- Delete an item.
+- Move an item between categories.
+- Reorder items.
+- Search and filter items in the dashboard.
+- Hide an item without deleting it.
+- Mark an item as available or sold out.
+
+IMPORTANT:
+
+“Sold Out” is only a visual status shown to customers. The website does not sell anything and must not contain ordering buttons.
+
+Use integer minor units for currencies with decimals to avoid floating-point price errors. Correctly handle IQD and other zero-decimal currencies.
+
+==================================================
+7. DRAFT, PREVIEW, AND PUBLISHING
+==================================================
+
+Implement a reliable draft/publish workflow:
+
+- All admin edits save to private `draft-menu.json`.
+- Debounce autosave.
+- Clearly show “Saving,” “Saved,” “Save failed,” and “Unsaved changes.”
+- Add protection before leaving a page with unsaved changes.
+- `/admin/preview` displays the draft using the exact public menu design.
+- The live root menu does not change while the administrator edits the draft.
+- Publish validates the complete draft.
+- Display human-readable validation errors linked to the affected fields.
+- Publish sanitizes the draft and replaces the contents of the existing `published-menu.json`.
+- Never put OAuth tokens, private settings, internal notes, hidden items, hidden categories, private image IDs, or administrator email addresses in the published JSON.
+- Increment a `revision` number after each successful publish.
+- Save `updatedAt` and `publishedAt` timestamps.
+- If publishing fails, keep the last valid published menu working.
+- Show clear states: “Never published,” “Published,” and “Unpublished changes.”
+
+Do not add scheduling or unpublishing unless it is implemented safely and does not complicate the main product.
+
+==================================================
+8. PUBLIC ROOT MENU DESIGN
+==================================================
+
+The public root menu must feel like a premium custom-designed website, not a generic admin template.
+
+Create:
+
+- A beautiful hero with the cover image, logo, business name, short description, and open/closed status.
+- A clean header that becomes compact while scrolling.
+- Sticky horizontal category tabs.
+- Smooth scrolling between categories.
+- A visual active-category indicator.
+- A fast menu search field.
+- A featured-items section when featured items exist.
+- Beautiful responsive item cards.
+- Clear item name, image, description, price, tags, and availability.
+- A polished item-details modal or mobile bottom sheet.
+- A sold-out overlay or badge when an item is unavailable.
+- Contact buttons for only the contact methods configured by the café.
+- Opening-hours panel.
+- Address and Maps action.
+- Social links.
+- Elegant footer.
+- Friendly loading, empty, unavailable, and error states.
+
+Customers must not see:
+
+- Add to cart.
+- Buy now.
+- Order now.
+- Checkout.
+- Payment.
+- Reservation.
+- Delivery.
+- Customer login.
+- Customer registration.
+- QR code.
+- Other cafés or public directory listings.
+
+==================================================
+9. VISUAL DESIGN AND ANIMATIONS
+==================================================
+
+Use a premium café-inspired visual direction:
+
+- Elegant typography with excellent hierarchy.
+- Warm and tasteful colors.
+- Large, high-quality food and drink images.
+- Rounded cards and carefully layered surfaces.
+- Soft shadows and subtle gradients.
+- Optional glass effects used with restraint.
+- Generous spacing.
+- Excellent mobile layout.
+- Beautiful tablet and desktop layouts.
+- CSS variables for all theme colors.
+
+Add smooth Framer Motion animations:
+
+- Refined page entrance.
+- Hero content reveal.
+- Subtle logo entrance.
+- Staggered category and item-card entrance.
+- Smooth active-category indicator.
+- Small image scale effect on desktop hover.
+- Spring-based modal or bottom-sheet animation.
+- Smooth category transitions.
+- Button and toggle microinteractions.
+- Skeleton shimmer while loading.
+- Animated publish-success confirmation inside admin.
+
+Animation requirements:
+
+- Do not make the design distracting.
+- Avoid excessive bouncing, rotation, neon effects, and long intros.
+- The menu must remain fast on inexpensive mobile phones.
+- Respect `prefers-reduced-motion`.
+- Do not delay access to menu content for an animation.
+
+Create at least three theme presets:
+
+1. Modern Coffee.
+2. Elegant Restaurant.
+3. Colorful Café.
+
+The administrator can preview and select a theme. Custom brand colors should override appropriate theme tokens safely.
+
+==================================================
+10. IMAGE STORAGE AND DELIVERY
+==================================================
+
+- Accept JPEG, PNG, and WebP.
+- Validate MIME type and maximum size on the client and server.
+- Do not trust the filename extension.
+- Reject SVG unless it is safely sanitized.
+- Compress oversized uploads.
+- Convert suitable images to optimized WebP.
+- Remove unnecessary EXIF metadata.
+- Allow image preview and cropping.
+- Use different recommended aspect ratios for logo, cover, category, and item images.
+- Store images in the correct app-created Google Drive folders.
+- Store Drive file IDs in the menu data.
+- Do not create a duplicate file during every item edit.
+- When replacing an image, update references safely.
+- Never automatically delete Drive files without clear confirmation.
+
+Create a controlled public route such as:
+
+- `/api/public/assets/[fileId]`
+
+The route must:
+
+- Accept only strictly validated Google Drive file IDs.
+- Fetch only published, publicly readable Drive assets.
+- Never become an arbitrary URL proxy.
+- Return the correct content type.
+- Add ETag and sensible cache headers.
+- Provide a safe placeholder if an image is missing.
+- Prevent SSRF and unrestricted file fetching.
+- Work correctly with Next.js Image.
+
+==================================================
+11. MULTILINGUAL AND RTL SUPPORT
+==================================================
+
+Design the data model so the café can provide translations for:
+
+- Business name and descriptions.
+- Category names and descriptions.
+- Item names and descriptions.
+- Public labels and availability text.
+
+Requirements:
+
+- Include English initially.
+- Make Kurdish and Arabic easy to add.
+- Support right-to-left Arabic-script layouts.
+- Store translations by locale without duplicating unrelated item data.
+- Fall back to the configured default language.
+- Remember the visitor’s language choice locally.
+- Ensure animations, category tabs, icons, and modals work correctly in RTL.
+
+==================================================
+12. ADMIN DASHBOARD DESIGN
+==================================================
+
+Create a professional responsive dashboard with:
+
+- Overview.
+- Business profile.
+- Categories.
+- Items.
+- Appearance/theme.
+- Preview.
+- Publish.
+- Google Drive/settings.
+
+Dashboard requirements:
+
+- Desktop sidebar.
+- Mobile navigation.
+- Useful overview counts and status.
+- Clear onboarding for first setup.
+- Searchable item list.
+- Drag-and-drop ordering.
+- Image upload progress.
+- Skeleton loading states.
+- Toast notifications.
+- Confirmation dialogs.
+- Helpful empty states.
+- Accessible form validation.
+- Clear Google Drive connection status.
+- Reconnect flow if Google access is revoked.
+
+Do not use the same visual style for the dashboard and public menu blindly. The dashboard should prioritize clarity and management; the root menu should prioritize beautiful presentation.
+
+==================================================
+13. DATA MODEL
+==================================================
+
+Create strict TypeScript types and matching Zod schemas. Use a versioned public structure similar to:
+
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "publishedAt": "ISO-8601 timestamp",
+  "business": {
+    "name": "Coffee House",
+    "shortDescription": "Fresh coffee made with care",
+    "logoFileId": "drive-file-id",
+    "coverFileId": "drive-file-id",
+    "timezone": "Asia/Baghdad",
+    "currency": {
+      "code": "IQD",
+      "symbol": "د.ع",
+      "symbolPosition": "after",
+      "decimalDigits": 0
+    },
+    "theme": {
+      "preset": "modern-coffee",
+      "primaryColor": "#6F4E37",
+      "accentColor": "#D6A85F",
+      "appearance": "system"
+    },
+    "contacts": {
+      "phone": "",
+      "whatsapp": "",
+      "email": "",
+      "website": "",
+      "instagram": "",
+      "facebook": ""
+    },
+    "address": {
+      "displayText": "",
+      "googleMapsUrl": ""
+    },
+    "openingHours": [],
+    "defaultLanguage": "en",
+    "languages": ["en"]
+  },
+  "categories": [
+    {
+      "id": "uuid",
+      "name": {"en": "Hot Coffee"},
+      "description": {"en": ""},
+      "imageFileId": null,
+      "sortOrder": 0,
+      "isVisible": true
+    }
+  ],
+  "items": [
+    {
+      "id": "uuid",
+      "categoryId": "uuid",
+      "name": {"en": "Cappuccino"},
+      "shortDescription": {"en": "Espresso with steamed milk"},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "drive-file-id",
+      "tags": ["Popular"],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": true,
+      "isVisible": true,
+      "sortOrder": 0
+    }
+  ]
+}
+
+Improve the structure where required, but preserve the product requirements and strict separation between private draft data and public published data.
+
+==================================================
+14. ROUTES
+==================================================
+
+Use a route structure similar to:
+
+- `/` — public menu.
+- `/admin` — protected dashboard overview.
+- `/admin/business`
+- `/admin/categories`
+- `/admin/items`
+- `/admin/appearance`
+- `/admin/preview`
+- `/admin/publish`
+- `/admin/settings`
+- `/login`
+- `/api/drive/...`
+- `/api/public/menu`
+- `/api/public/assets/[fileId]`
+
+Use server components by default where appropriate. Use client components only for interactive UI.
+
+==================================================
+15. SECURITY
+==================================================
+
+- Follow OAuth 2.0 best practices.
+- Use minimal Google scopes.
+- Protect all admin routes and server mutations.
+- Enforce the `ADMIN_GOOGLE_EMAILS` allowlist on the server, not only in the UI.
+- Use secure HTTP-only cookies.
+- Implement CSRF protection where required.
+- Validate every request with Zod.
+- Verify that admin mutations only target app-created files accessible to the authorized Drive account.
+- Sanitize all user-entered links.
+- Escape user content.
+- Prevent XSS, SSRF, open redirects, path traversal, unrestricted uploads, and open proxy behavior.
+- Never send raw Google API errors or credentials to the browser.
+- Do not log access tokens, refresh tokens, private file contents, or secrets.
+- Add suitable security headers and Content Security Policy.
+- Add reasonable rate limiting to public file routes.
+
+==================================================
+16. PERFORMANCE AND RELIABILITY
+==================================================
+
+- Optimize for mobile first.
+- Keep the JavaScript bundle small.
+- Cache published menu JSON using revision, ETag, and `stale-while-revalidate`.
+- Cache stable public images aggressively.
+- Avoid unnecessary Drive requests.
+- Retry temporary Google API failures using exponential backoff with jitter.
+- Handle Drive quota errors gracefully.
+- Do not break the whole menu if one image fails.
+- Provide a local fallback for the last successfully loaded menu where practical.
+- Optimize Core Web Vitals.
+- Avoid hydration mismatch.
+- Do not let animation block content rendering.
+
+==================================================
+17. ERROR HANDLING
+==================================================
+
+Add friendly recovery screens/messages for:
+
+- Google sign-in denied.
+- Unauthorized administrator email.
+- Google Drive not connected.
+- Missing refresh token.
+- Expired or revoked Google access.
+- Missing Drive permissions.
+- Drive storage quota exceeded.
+- Invalid `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID`.
+- Missing or private published file.
+- Invalid JSON or unsupported schema version.
+- Failed image upload.
+- Unsupported image type.
+- Network offline.
+- Autosave failure.
+- Publish validation failure.
+- Temporary Google API rate limit.
+- Public menu temporarily unavailable.
+
+An administrator must be able to reconnect Google Drive without losing existing app-created files.
+
+==================================================
+18. ACCESSIBILITY
+==================================================
+
+Target WCAG 2.2 AA:
+
+- Semantic HTML.
+- Full keyboard navigation.
+- Visible focus states.
+- Accessible dialogs and bottom sheets.
+- Proper form labels.
+- Accessible validation summaries.
+- Screen-reader announcements for save/publish state.
+- Good color contrast.
+- Touch-friendly controls.
+- Alternative controls for drag-and-drop.
+- Reduced-motion support.
+- Useful alt text.
+- Correct RTL behavior.
+
+==================================================
+19. TESTING
+==================================================
+
+Add:
+
+- Unit tests for schemas, manifest sanitization, price formatting, language fallback, Drive file-ID validation, and opening-hours logic.
+- Integration tests for the Drive service using mocked Google API responses.
+- Security tests proving hidden and private fields never reach `published-menu.json`.
+- Tests proving unauthorized emails cannot enter admin routes.
+- Tests proving the asset route cannot act as an arbitrary proxy.
+- End-to-end tests for initial setup, business editing, category creation, item creation, image upload, preview, publish, public root loading, and sold-out display.
+- Accessibility checks for `/` and important admin pages.
+
+Run and fix:
+
+- Type checking.
+- Linting.
+- Unit tests.
+- End-to-end tests where the environment supports them.
+- Production build.
+
+==================================================
+20. ENVIRONMENT VARIABLES
+==================================================
+
+Create `.env.example` with safe placeholder values and descriptions:
+
+AUTH_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_DRIVE_PUBLIC_API_KEY=
+GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID=
+ADMIN_GOOGLE_EMAILS=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+Add optional rate-limit or monitoring variables only if actually used.
+
+Never commit real credentials.
+
+==================================================
+21. DOCUMENTATION
+==================================================
+
+Create a complete README explaining:
+
+1. Local installation.
+2. Required Node.js version.
+3. Environment configuration.
+4. Creating a Google Cloud project.
+5. Enabling Google Drive API.
+6. Configuring the OAuth consent screen.
+7. Creating OAuth web credentials.
+8. Adding local and Vercel redirect URLs.
+9. Configuring the minimal Drive scope.
+10. Creating and restricting the public Drive API key.
+11. Configuring allowed administrator emails.
+12. Running first-time Drive setup.
+13. Finding and configuring the stable published menu file ID.
+14. Deploying to Vercel.
+15. Adding a custom domain.
+16. Testing public root access in a private/incognito browser.
+17. Recovering from revoked Google access.
+18. Explaining any Google OAuth verification needed for production use.
+
+==================================================
+22. REQUIRED DELIVERABLES
+==================================================
+
+Produce:
+
+1. Architecture summary.
+2. Complete project structure.
+3. Strict data types and Zod schemas.
+4. Google authentication and token refresh.
+5. Google Drive storage service.
+6. Initial Drive setup flow.
+7. Private admin dashboard.
+8. Category management.
+9. Item management.
+10. Business and theme management.
+11. Image processing and Drive upload.
+12. Draft preview and safe publishing.
+13. Beautiful public root menu.
+14. Secure public menu and asset routes.
+15. Multilingual and RTL foundation.
+16. Tests.
+17. `.env.example`.
+18. Complete README and Vercel deployment instructions.
+
+==================================================
+23. IMPLEMENTATION ORDER
+==================================================
+
+Work phase by phase:
+
+Phase 1:
+Inspect the existing project. Define architecture, folders, TypeScript types, Zod schemas, mock Drive adapter, and polished UI foundation.
+
+Phase 2:
+Build the public root menu with realistic mock data, responsive design, themes, accessibility, and animations.
+
+Phase 3:
+Build Google OAuth, secure sessions, admin-email allowlist, and protected routes.
+
+Phase 4:
+Build the Drive service, initial folder/file setup, token refresh, and private draft storage.
+
+Phase 5:
+Build business, category, item, theme, ordering, availability, and image-management features.
+
+Phase 6:
+Build preview, validation, sanitized publish, public Drive permissions, and stable public file bootstrap.
+
+Phase 7:
+Connect `/` to the real published Drive menu and add safe asset delivery, caching, loading, and error states.
+
+Phase 8:
+Add multilingual/RTL support, tests, security hardening, documentation, and Vercel deployment configuration.
+
+After each phase, run type checking, linting, tests, and production build. Fix errors before continuing.
+
+==================================================
+24. ACCEPTANCE CRITERIA
+==================================================
+
+The project is complete only when:
+
+- Visiting `/` immediately displays the public café menu.
+- Customers do not need an account.
+- There is no marketplace or directory.
+- There is no QR feature.
+- There is no cart, ordering, checkout, payment, reservation, or delivery feature.
+- `/admin` requires an authorized Google account.
+- Unauthorized Google accounts cannot read or change private data.
+- The owner/barista can edit the business profile.
+- The owner/barista can create, edit, reorder, hide, duplicate, and delete categories and items.
+- Images are stored in the owner’s Google Drive.
+- Menu JSON is stored in the owner’s Google Drive.
+- Draft changes do not affect `/` until Publish is clicked.
+- Publishing safely updates the existing stable public file.
+- “Sold Out” is displayed only as informational status.
+- The public menu is beautiful, responsive, animated, fast, and accessible.
+- The design works on mobile, tablet, and desktop.
+- RTL layouts work correctly.
+- No secrets or private Drive data appear in public responses.
+- Token refresh and Drive reconnection work.
+- Type checking, linting, tests, and production build pass.
+- The README allows another developer to deploy the project successfully to Vercel.
+
+==================================================
+25. INSTRUCTIONS TO CLAUDE
+==================================================
+
+- Build the real application; do not only describe it.
+- Do not omit difficult integration code.
+- Do not leave “TODO: implement later” placeholders for required features.
+- Do not invent features that contradict this specification.
+- Do not add QR codes.
+- Do not add ordering or sales features.
+- Do not turn it into a marketplace or multi-business platform.
+- Preserve existing user code and unrelated changes when working in an existing repository.
+- Use secure, production-quality defaults.
+- Keep Google Drive logic separated from UI components.
+- Include a mock Drive adapter so the UI can be developed and tested without real Google credentials.
+- Explain important limitations honestly.
+- If a Drive limitation requires a one-time configuration step, implement the clearest safe workflow and document it.
+- Make sensible decisions without repeatedly asking minor questions.
+- Finish the complete project and verify it.
+
+Start now by inspecting the repository, summarizing the architecture, and implementing Phase 1.

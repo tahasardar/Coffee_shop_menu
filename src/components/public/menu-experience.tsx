@@ -1,0 +1,1475 @@
+"use client";
+
+import Image from "next/image";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  AtSign,
+  Check,
+  ChevronDown,
+  Clock3,
+  Coffee,
+  ExternalLink,
+  Globe2,
+  Mail,
+  MessageCircle,
+  MapPin,
+  Phone,
+  Search,
+  Sparkles,
+  Wheat,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  clockLabel,
+  formatMenuPrice,
+  getBusinessStatus,
+  type MenuItemView,
+  type MenuLocale,
+  normalizePublicMenu,
+  resolveText,
+} from "./menu-model";
+
+type PublicMenuExperienceProps = {
+  initialMenu: unknown;
+  loadError?: boolean;
+};
+
+type Labels = {
+  menu: string;
+  visit: string;
+  primaryNav: string;
+  explore: string;
+  findUs: string;
+  heroKicker: string;
+  open: string;
+  closed: string;
+  until: string;
+  search: string;
+  searchLabel: string;
+  clearSearch: string;
+  categories: string;
+  menuTitle: string;
+  menuTitleEmphasis: string;
+  featuredEyebrow: string;
+  featuredTitle: string;
+  featuredCopy: string;
+  allItems: string;
+  viewDetails: string;
+  soldOut: string;
+  popular: string;
+  noResults: string;
+  noResultsCopy: string;
+  clear: string;
+  emptyTitle: string;
+  emptyCopy: string;
+  details: string;
+  closeDetails: string;
+  from: string;
+  options: string;
+  extras: string;
+  dietary: string;
+  allergens: string;
+  contains: string;
+  unavailable: string;
+  visitTitle: string;
+  visitCopy: string;
+  hours: string;
+  closedDay: string;
+  contact: string;
+  directions: string;
+  getDirections: string;
+  follow: string;
+  language: string;
+  liveFallback: string;
+  backToTop: string;
+  madeWith: string;
+};
+
+const LABELS: Record<MenuLocale, Labels> = {
+  en: {
+    menu: "Menu",
+    visit: "Visit",
+    primaryNav: "Primary navigation",
+    explore: "Explore the menu",
+    findUs: "Find us",
+    heroKicker: "Coffee · pastry · pause",
+    open: "Open now",
+    closed: "Closed now",
+    until: "until",
+    search: "Search coffee, pastry, dessert…",
+    searchLabel: "Search the menu",
+    clearSearch: "Clear search",
+    categories: "Menu categories",
+    menuTitle: "Made for",
+    menuTitleEmphasis: "this moment.",
+    featuredEyebrow: "House favourites",
+    featuredTitle: "A little something special",
+    featuredCopy:
+      "The cups and plates our regulars come back for, made fresh throughout the day.",
+    allItems: "Full menu",
+    viewDetails: "View details for",
+    soldOut: "Sold out",
+    popular: "Featured",
+    noResults: "Nothing matched that search",
+    noResultsCopy: "Try another name, ingredient, or category.",
+    clear: "Clear search",
+    emptyTitle: "Today’s menu is being prepared",
+    emptyCopy: "Please check back shortly for the latest selection.",
+    details: "Item details",
+    closeDetails: "Close details",
+    from: "from",
+    options: "Sizes & options",
+    extras: "Available extras",
+    dietary: "Good to know",
+    allergens: "Allergens",
+    contains: "Contains",
+    unavailable: "Temporarily unavailable",
+    visitTitle: "Come spend a little time with us",
+    visitCopy:
+      "A calm corner, warm light, and something delicious waiting on the table.",
+    hours: "Opening hours",
+    closedDay: "Closed",
+    contact: "Contact",
+    directions: "Find the café",
+    getDirections: "Open in Maps",
+    follow: "Follow along",
+    language: "Language",
+    liveFallback: "We’re showing our latest saved menu.",
+    backToTop: "Back to top",
+    madeWith: "Coffee, made thoughtfully.",
+  },
+  ar: {
+    menu: "القائمة",
+    visit: "زيارتنا",
+    primaryNav: "التنقل الرئيسي",
+    explore: "استكشف القائمة",
+    findUs: "موقعنا",
+    heroKicker: "قهوة · معجنات · استراحة",
+    open: "مفتوح الآن",
+    closed: "مغلق الآن",
+    until: "حتى",
+    search: "ابحث عن قهوة أو حلوى…",
+    searchLabel: "البحث في القائمة",
+    clearSearch: "مسح البحث",
+    categories: "أقسام القائمة",
+    menuTitle: "حضّرناه لهذه",
+    menuTitleEmphasis: "اللحظة.",
+    featuredEyebrow: "اختيارات المقهى",
+    featuredTitle: "شيء مميز لك",
+    featuredCopy: "الأكواب والأطباق التي يحبها ضيوفنا، تُحضّر طازجة طوال اليوم.",
+    allItems: "القائمة الكاملة",
+    viewDetails: "عرض تفاصيل",
+    soldOut: "نفد حالياً",
+    popular: "مميز",
+    noResults: "لا توجد نتائج",
+    noResultsCopy: "جرّب اسماً أو مكوّناً أو قسماً آخر.",
+    clear: "مسح البحث",
+    emptyTitle: "نحضّر قائمة اليوم",
+    emptyCopy: "عد قريباً للاطلاع على أحدث الاختيارات.",
+    details: "تفاصيل الصنف",
+    closeDetails: "إغلاق التفاصيل",
+    from: "من",
+    options: "الأحجام والخيارات",
+    extras: "إضافات متاحة",
+    dietary: "معلومات مهمة",
+    allergens: "مسببات الحساسية",
+    contains: "يحتوي على",
+    unavailable: "غير متوفر مؤقتاً",
+    visitTitle: "اقضِ معنا وقتاً جميلاً",
+    visitCopy: "زاوية هادئة وضوء دافئ وشيء لذيذ بانتظارك.",
+    hours: "ساعات العمل",
+    closedDay: "مغلق",
+    contact: "تواصل معنا",
+    directions: "موقع المقهى",
+    getDirections: "فتح الخريطة",
+    follow: "تابعنا",
+    language: "اللغة",
+    liveFallback: "نعرض أحدث نسخة محفوظة من القائمة.",
+    backToTop: "العودة للأعلى",
+    madeWith: "قهوة محضّرة بعناية.",
+  },
+  ku: {
+    menu: "مێنیو",
+    visit: "سەردان",
+    primaryNav: "ڕێنیشاندەری سەرەکی",
+    explore: "مێنیوەکە ببینە",
+    findUs: "شوێنمان",
+    heroKicker: "قاوە · شیرینی · پشوودان",
+    open: "ئێستا کراوەیە",
+    closed: "ئێستا داخراوە",
+    until: "تا",
+    search: "بگەڕێ بۆ قاوە یان شیرینی…",
+    searchLabel: "گەڕان لە مێنیو",
+    clearSearch: "سڕینەوەی گەڕان",
+    categories: "بەشەکانی مێنیو",
+    menuTitle: "بۆ ئەم",
+    menuTitleEmphasis: "ساتە دروستکراوە.",
+    featuredEyebrow: "هەڵبژاردەکانی ئێمە",
+    featuredTitle: "شتێکی تایبەت",
+    featuredCopy: "ئەو خواردنەوە و شیرینیانەی میوانەکانمان بۆیان دەگەڕێنەوە.",
+    allItems: "تەواوی مێنیو",
+    viewDetails: "وردەکارییەکانی",
+    soldOut: "تەواو بووە",
+    popular: "تایبەت",
+    noResults: "هیچ ئەنجامێک نەدۆزرایەوە",
+    noResultsCopy: "ناوێک یان پێکهاتەیەکی تر تاقی بکەرەوە.",
+    clear: "سڕینەوەی گەڕان",
+    emptyTitle: "مێنیوی ئەمڕۆ ئامادە دەکەین",
+    emptyCopy: "تکایە دواتر سەردانمان بکەرەوە.",
+    details: "وردەکاری",
+    closeDetails: "داخستنی وردەکاری",
+    from: "لە",
+    options: "قەبارە و هەڵبژاردەکان",
+    extras: "زیادەکراوەکان",
+    dietary: "زانیاری گرنگ",
+    allergens: "هەستیارییەکان",
+    contains: "لەخۆدەگرێت",
+    unavailable: "کاتێکی کورت بەردەست نییە",
+    visitTitle: "کاتێکی خۆش لەگەڵمان بەسەر بەرە",
+    visitCopy: "گۆشەیەکی ئارام، ڕووناکییەکی گەرم و تامێکی خۆش.",
+    hours: "کاتەکانی کار",
+    closedDay: "داخراوە",
+    contact: "پەیوەندی",
+    directions: "شوێنی کافێ",
+    getDirections: "کردنەوە لە نەخشە",
+    follow: "بەدواماندا بن",
+    language: "زمان",
+    liveFallback: "نوێترین مێنیوی پاشەکەوتکراو پیشان دەدەین.",
+    backToTop: "گەڕانەوە بۆ سەرەوە",
+    madeWith: "قاوە، بە وریاییەوە دروستکراوە.",
+  },
+};
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "EN",
+  ar: "العربية",
+  ku: "کوردی",
+};
+
+const TAG_TRANSLATIONS: Record<string, Record<MenuLocale, string>> = {
+  popular: { en: "Popular", ar: "الأكثر طلباً", ku: "بەناوبانگ" },
+  "barista's choice": {
+    en: "Barista's Choice",
+    ar: "اختيار الباريستا",
+    ku: "هەڵبژاردەی باریستا",
+  },
+  "fresh today": {
+    en: "Fresh today",
+    ar: "طازج اليوم",
+    ku: "ئەمڕۆ تازەیە",
+  },
+  new: { en: "New", ar: "جديد", ku: "نوێ" },
+  spicy: { en: "Spicy", ar: "حار", ku: "تیژ" },
+};
+
+const fallbackItemImages = [
+  "/images/cappuccino.png",
+  "/images/iced-latte.png",
+  "/images/pistachio-croissant.png",
+  "/images/tiramisu.png",
+];
+
+function safeHref(value: string | undefined, kind?: "phone" | "mail") {
+  if (!value) return "";
+  if (kind === "phone") return `tel:${value.replace(/[^\d+]/g, "")}`;
+  if (kind === "mail") return `mailto:${value}`;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
+function whatsappHref(value: string | undefined) {
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://wa.me/${value.replace(/\D/g, "")}`;
+}
+
+function animationProps(reduceMotion: boolean | null, delay = 0) {
+  return reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 18 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: "-50px" },
+        transition: { duration: 0.55, delay, ease: "easeOut" as const },
+      };
+}
+
+function displayTag(
+  value: MenuItemView["tags"][number],
+  locale: MenuLocale,
+  fallbackLocale: string,
+) {
+  const tag = resolveText(value, locale, fallbackLocale);
+  return TAG_TRANSLATIONS[tag.toLocaleLowerCase("en")]?.[locale] || tag;
+}
+
+function DynamicMenuImage({
+  src,
+  fallback,
+  alt,
+  sizes,
+  priority = false,
+}: {
+  src: string;
+  fallback: string;
+  alt: string;
+  sizes: string;
+  priority?: boolean;
+}) {
+  const [source, setSource] = useState(src || fallback);
+
+  return (
+    <Image
+      src={source}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      unoptimized={/^https?:\/\//i.test(source)}
+      onError={() => setSource(fallback)}
+    />
+  );
+}
+
+function Price({
+  item,
+  locale,
+  currency,
+  prefix,
+  className = "",
+}: {
+  item: MenuItemView;
+  locale: string;
+  currency: ReturnType<typeof normalizePublicMenu>["business"]["currency"];
+  prefix?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`pm-price ${className}`}>
+      {prefix ? <span className="pm-price-prefix">{prefix}</span> : null}
+      <span>{formatMenuPrice(item.price, currency, locale)}</span>
+      {item.compareAtPrice && item.compareAtPrice > item.price ? (
+        <del>{formatMenuPrice(item.compareAtPrice, currency, locale)}</del>
+      ) : null}
+    </div>
+  );
+}
+
+function ItemCard({
+  item,
+  index,
+  locale,
+  fallbackLocale,
+  currency,
+  labels,
+  onOpen,
+}: {
+  item: MenuItemView;
+  index: number;
+  locale: MenuLocale;
+  fallbackLocale: string;
+  currency: ReturnType<typeof normalizePublicMenu>["business"]["currency"];
+  labels: Labels;
+  onOpen: (item: MenuItemView) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const name = resolveText(item.name, locale, fallbackLocale);
+  const description = resolveText(
+    item.shortDescription,
+    locale,
+    fallbackLocale,
+  );
+  const tag = item.tags[0]
+    ? displayTag(item.tags[0], locale, fallbackLocale)
+    : "";
+
+  return (
+    <motion.article
+      className={`pm-item-card ${!item.isAvailable ? "is-sold-out" : ""}`}
+      {...animationProps(reduceMotion, Math.min(index * 0.045, 0.22))}
+    >
+      <button
+        className="pm-item-card-button"
+        type="button"
+        aria-label={`${labels.viewDetails} ${name}${
+          item.isAvailable ? "" : ` — ${labels.soldOut}`
+        }`}
+        aria-haspopup="dialog"
+        onClick={() => onOpen(item)}
+      >
+        <span className="pm-card-image">
+          <DynamicMenuImage
+            src={item.imageUrl}
+            fallback={fallbackItemImages[index % fallbackItemImages.length]}
+            alt={name}
+            sizes="(max-width: 700px) 42vw, (max-width: 1100px) 33vw, 290px"
+          />
+          <span className="pm-card-image-shade" aria-hidden="true" />
+          {!item.isAvailable ? (
+            <span className="pm-sold-badge">{labels.soldOut}</span>
+          ) : tag ? (
+            <span className="pm-card-tag">{tag}</span>
+          ) : item.isFeatured ? (
+            <span className="pm-card-tag">{labels.popular}</span>
+          ) : null}
+        </span>
+        <span className="pm-card-body">
+          <span className="pm-card-copy">
+            <span className="pm-card-title">{name}</span>
+            {description ? (
+              <span className="pm-card-description">{description}</span>
+            ) : null}
+          </span>
+          <span className="pm-card-footer">
+            <Price item={item} locale={locale} currency={currency} />
+            <span className="pm-card-arrow" aria-hidden="true">
+              <ArrowUpRight size={16} strokeWidth={1.8} />
+            </span>
+          </span>
+        </span>
+      </button>
+    </motion.article>
+  );
+}
+
+function FeaturedCard({
+  item,
+  index,
+  locale,
+  fallbackLocale,
+  currency,
+  labels,
+  onOpen,
+}: {
+  item: MenuItemView;
+  index: number;
+  locale: MenuLocale;
+  fallbackLocale: string;
+  currency: ReturnType<typeof normalizePublicMenu>["business"]["currency"];
+  labels: Labels;
+  onOpen: (item: MenuItemView) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const name = resolveText(item.name, locale, fallbackLocale);
+  const description = resolveText(
+    item.shortDescription,
+    locale,
+    fallbackLocale,
+  );
+
+  return (
+    <motion.article
+      className={`pm-feature-card ${!item.isAvailable ? "is-sold-out" : ""}`}
+      {...animationProps(reduceMotion, index * 0.08)}
+    >
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`${labels.viewDetails} ${name}${
+          item.isAvailable ? "" : ` — ${labels.soldOut}`
+        }`}
+        onClick={() => onOpen(item)}
+      >
+        <span className="pm-feature-image">
+          <DynamicMenuImage
+            src={item.imageUrl}
+            fallback={fallbackItemImages[index % fallbackItemImages.length]}
+            alt={name}
+            sizes="(max-width: 760px) 88vw, 44vw"
+          />
+          <span className="pm-feature-overlay" aria-hidden="true" />
+          <span className="pm-feature-number" aria-hidden="true">
+            0{index + 1}
+          </span>
+          <span className="pm-feature-content">
+            <span className="pm-feature-kicker">
+              <Sparkles size={14} />
+              {item.isAvailable ? labels.popular : labels.soldOut}
+            </span>
+            <span className="pm-feature-name">{name}</span>
+            {description ? (
+              <span className="pm-feature-description">{description}</span>
+            ) : null}
+            <span className="pm-feature-bottom">
+              <Price item={item} locale={locale} currency={currency} />
+              <span className="pm-round-arrow" aria-hidden="true">
+                <ArrowUpRight size={19} />
+              </span>
+            </span>
+          </span>
+        </span>
+      </button>
+    </motion.article>
+  );
+}
+
+function ItemDialog({
+  item,
+  locale,
+  fallbackLocale,
+  currency,
+  labels,
+  onDismiss,
+}: {
+  item: MenuItemView | null;
+  locale: MenuLocale;
+  fallbackLocale: string;
+  currency: ReturnType<typeof normalizePublicMenu>["business"]["currency"];
+  labels: Labels;
+  onDismiss: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (item && dialog && !dialog.open) dialog.showModal();
+  }, [item]);
+
+  if (!item) return null;
+
+  const name = resolveText(item.name, locale, fallbackLocale);
+  const fullDescription =
+    resolveText(item.fullDescription, locale, fallbackLocale) ||
+    resolveText(item.shortDescription, locale, fallbackLocale);
+
+  const close = () => {
+    dialogRef.current?.close();
+  };
+
+  const onDialogKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="pm-dialog"
+      aria-label={`${labels.details}: ${name}`}
+      onClose={onDismiss}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onKeyDown={onDialogKeyDown}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
+    >
+      <motion.div
+        className="pm-dialog-panel"
+        initial={reduceMotion ? false : { opacity: 0, y: 32, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 360, damping: 34 }}
+      >
+        <button
+          type="button"
+          className="pm-dialog-close"
+          onClick={close}
+          aria-label={labels.closeDetails}
+          autoFocus
+        >
+          <X size={19} />
+        </button>
+        <div className="pm-dialog-image">
+          <DynamicMenuImage
+            src={item.imageUrl}
+            fallback="/images/cappuccino.png"
+            alt={name}
+            sizes="(max-width: 700px) 100vw, 48vw"
+            priority
+          />
+          <div className="pm-dialog-image-wash" aria-hidden="true" />
+          {!item.isAvailable ? (
+            <span className="pm-dialog-status">{labels.unavailable}</span>
+          ) : null}
+        </div>
+        <div className="pm-dialog-content">
+          <div className="pm-dialog-heading">
+            <div>
+              {item.tags.length > 0 ? (
+                <p className="pm-eyebrow">
+                  {displayTag(item.tags[0], locale, fallbackLocale)}
+                </p>
+              ) : null}
+              <h2>{name}</h2>
+            </div>
+            <Price
+              item={item}
+              locale={locale}
+              currency={currency}
+              prefix={item.variations.length > 0 ? labels.from : undefined}
+              className="pm-dialog-price"
+            />
+          </div>
+          {fullDescription ? (
+            <p className="pm-dialog-description">{fullDescription}</p>
+          ) : null}
+
+          {item.variations.length > 0 ? (
+            <div className="pm-detail-group">
+              <h3>{labels.options}</h3>
+              <div className="pm-option-list">
+                {item.variations.map((variation) => (
+                  <div className="pm-option" key={variation.id}>
+                    <span>{resolveText(variation.name, locale, fallbackLocale)}</span>
+                    <span>
+                      {formatMenuPrice(variation.price, currency, locale)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {item.addOns.length > 0 ? (
+            <div className="pm-detail-group">
+              <h3>{labels.extras}</h3>
+              <div className="pm-chip-list">
+                {item.addOns.map((addOn) => (
+                  <span className="pm-detail-chip" key={addOn.id}>
+                    {resolveText(addOn.name, locale, fallbackLocale)}
+                    {typeof addOn.price === "number" && addOn.price > 0
+                      ? ` · ${formatMenuPrice(addOn.price, currency, locale)}`
+                      : ""}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {item.dietaryLabels.length > 0 || item.allergens.length > 0 ? (
+            <div className="pm-detail-facts">
+              {item.dietaryLabels.length > 0 ? (
+                <div>
+                  <span className="pm-fact-icon">
+                    <Wheat size={17} />
+                  </span>
+                  <span>
+                    <strong>{labels.dietary}</strong>
+                    {item.dietaryLabels
+                      .map((label) =>
+                        resolveText(label, locale, fallbackLocale),
+                      )
+                      .join(" · ")}
+                  </span>
+                </div>
+              ) : null}
+              {item.allergens.length > 0 ? (
+                <div>
+                  <span className="pm-fact-icon">i</span>
+                  <span>
+                    <strong>{labels.allergens}</strong>
+                    {labels.contains}{" "}
+                    {item.allergens
+                      .map((label) =>
+                        resolveText(label, locale, fallbackLocale),
+                      )
+                      .join(", ")}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </motion.div>
+    </dialog>
+  );
+}
+
+function OpeningHoursPanel({
+  hours,
+  locale,
+  labels,
+  currentDay,
+}: {
+  hours: ReturnType<typeof normalizePublicMenu>["business"]["openingHours"];
+  locale: MenuLocale;
+  labels: Labels;
+  currentDay: number;
+}) {
+  const localeCode =
+    locale === "ar" ? "ar-IQ" : locale === "ku" ? "ckb-IQ" : "en-US";
+  const dayNames = Array.from({ length: 7 }, (_, day) => {
+    const date = new Date(2024, 0, 7 + day);
+    return new Intl.DateTimeFormat(localeCode, { weekday: "long" }).format(date);
+  });
+
+  return (
+    <div className="pm-hours-list">
+      {hours
+        .slice()
+        .sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7))
+        .map((row) => (
+          <div
+            className={`pm-hours-row ${row.day === currentDay ? "is-today" : ""}`}
+            key={row.day}
+          >
+            <span className="pm-day">
+              {row.day === currentDay ? (
+                <span className="pm-today-dot" aria-hidden="true" />
+              ) : null}
+              {dayNames[row.day]}
+            </span>
+            <span>
+              {row.isClosed || row.periods.length === 0
+                ? labels.closedDay
+                : row.periods
+                    .map(
+                      (period) =>
+                        `${clockLabel(period.opens, locale)} – ${clockLabel(period.closes, locale)}`,
+                    )
+                    .join(", ")}
+            </span>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+export function PublicMenuExperience({
+  initialMenu,
+  loadError = false,
+}: PublicMenuExperienceProps) {
+  const menu = useMemo(() => normalizePublicMenu(initialMenu), [initialMenu]);
+  const [locale, setLocale] = useState<MenuLocale>(() => {
+    const configured = menu.business.defaultLanguage;
+    return configured === "ar" || configured === "ku" ? configured : "en";
+  });
+  const [query, setQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState(
+    menu.categories[0]?.id || "",
+  );
+  const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const categoryBarRef = useRef<HTMLDivElement>(null);
+
+  const labels = LABELS[locale];
+  const direction = locale === "en" ? "ltr" : "rtl";
+  const fallbackLocale = menu.business.defaultLanguage || "en";
+  const name = resolveText(menu.business.name, locale, fallbackLocale);
+  const shortDescription = resolveText(
+    menu.business.shortDescription,
+    locale,
+    fallbackLocale,
+  );
+  const about = resolveText(menu.business.about, locale, fallbackLocale);
+  const address = resolveText(menu.business.address, locale, fallbackLocale);
+  const status = getBusinessStatus(
+    menu.business.openingHours,
+    menu.business.timezone,
+  );
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("cafe-menu-locale");
+    const timer = window.setTimeout(() => {
+      if (saved === "en" || saved === "ar" || saved === "ku") setLocale(saved);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("cafe-menu-locale", locale);
+  }, [locale]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 92);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const normalizedQuery = query.trim().toLocaleLowerCase(locale);
+  const filteredByCategory = useMemo(() => {
+    const values = new Map<string, MenuItemView[]>();
+    menu.categories.forEach((category) => {
+      const categoryText = [
+        resolveText(category.name, locale, fallbackLocale),
+        resolveText(category.description, locale, fallbackLocale),
+      ]
+        .join(" ")
+        .toLocaleLowerCase(locale);
+      const matchingItems = menu.items.filter((item) => {
+        if (item.categoryId !== category.id) return false;
+        if (!normalizedQuery) return true;
+        const searchable = [
+          resolveText(item.name, locale, fallbackLocale),
+          resolveText(item.shortDescription, locale, fallbackLocale),
+          ...item.tags.map((tag) =>
+            resolveText(tag, locale, fallbackLocale),
+          ),
+          ...item.dietaryLabels.map((label) =>
+            resolveText(label, locale, fallbackLocale),
+          ),
+        ]
+          .join(" ")
+          .toLocaleLowerCase(locale);
+        return (
+          searchable.includes(normalizedQuery) ||
+          categoryText.includes(normalizedQuery)
+        );
+      });
+      if (matchingItems.length > 0) values.set(category.id, matchingItems);
+    });
+    return values;
+  }, [fallbackLocale, locale, menu.categories, menu.items, normalizedQuery]);
+
+  const visibleCategories = useMemo(
+    () =>
+      menu.categories.filter((category) =>
+        filteredByCategory.has(category.id),
+      ),
+    [filteredByCategory, menu.categories],
+  );
+  const visibleCategoryIds = useMemo(
+    () => visibleCategories.map((category) => category.id),
+    [visibleCategories],
+  );
+  const featured = menu.items
+    .filter((item) => item.isFeatured)
+    .filter((item) => {
+      if (!normalizedQuery) return true;
+      return Array.from(filteredByCategory.values()).some((items) =>
+        items.some((match) => match.id === item.id),
+      );
+    })
+    .slice(0, 3);
+
+  useEffect(() => {
+    const sections = visibleCategoryIds
+      .map((categoryId) =>
+        document.getElementById(`menu-category-${categoryId}`),
+      )
+      .filter((section): section is HTMLElement => Boolean(section));
+    if (sections.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) {
+          const id = visible.target.id.replace("menu-category-", "");
+          setActiveCategory(id);
+          const tab = document.querySelector<HTMLElement>(
+            `[data-category-tab="${CSS.escape(id)}"]`,
+          );
+          tab?.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "nearest",
+            inline: "center",
+          });
+        }
+      },
+      { rootMargin: "-28% 0px -58% 0px", threshold: [0, 0.1, 0.3] },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [reduceMotion, visibleCategoryIds]);
+
+  const displayedActiveCategory = visibleCategoryIds.includes(activeCategory)
+    ? activeCategory
+    : visibleCategoryIds[0] || "";
+
+  const scrollToCategory = (id: string) => {
+    setActiveCategory(id);
+    document.getElementById(`menu-category-${id}`)?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const languages = Array.from(
+    new Set(
+      ["en", "ar", "ku", ...menu.business.languages]
+        .map((language) => language.toLowerCase())
+        .filter((language) => ["en", "ar", "ku"].includes(language)),
+    ),
+  );
+
+  const themeStyle = {
+    "--pm-primary": menu.business.primaryColor,
+    "--pm-accent": menu.business.accentColor,
+  } as CSSProperties;
+
+  const hasMenu = menu.categories.length > 0 && menu.items.length > 0;
+  const hasContacts =
+    menu.business.contacts.phone ||
+    menu.business.contacts.whatsapp ||
+    menu.business.contacts.email ||
+    menu.business.contacts.website;
+  const hasSocial =
+    menu.business.contacts.instagram || menu.business.contacts.facebook;
+
+  return (
+    <div
+      className="public-menu"
+      style={themeStyle}
+      dir={direction}
+      lang={locale === "ku" ? "ckb" : locale}
+    >
+      <header className={`pm-header ${scrolled ? "is-compact" : ""}`}>
+        <a className="pm-brand" href="#top" aria-label={`${name} — home`}>
+          {menu.business.logoUrl ? (
+            <span className="pm-brand-logo pm-brand-logo-image">
+              <Image
+                src={menu.business.logoUrl}
+                alt=""
+                fill
+                sizes="42px"
+                unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
+              />
+            </span>
+          ) : (
+            <span className="pm-brand-logo" aria-hidden="true">
+              <Coffee size={20} strokeWidth={1.6} />
+            </span>
+          )}
+          <span className="pm-brand-name">{name}</span>
+        </a>
+        <nav className="pm-header-links" aria-label={labels.primaryNav}>
+          <a href="#menu">{labels.menu}</a>
+          <a href="#visit">{labels.visit}</a>
+        </nav>
+        <label className="pm-language">
+          <Globe2 size={16} aria-hidden="true" />
+          <span className="pm-sr-only">{labels.language}</span>
+          <select
+            value={locale}
+            aria-label={labels.language}
+            onChange={(event) =>
+              setLocale(event.target.value as MenuLocale)
+            }
+          >
+            {languages.map((language) => (
+              <option key={language} value={language}>
+                {LANGUAGE_NAMES[language] || language.toUpperCase()}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={13} aria-hidden="true" />
+        </label>
+      </header>
+
+      <main>
+        <section className="pm-hero" id="top" aria-labelledby="hero-title">
+          <div className="pm-hero-media" aria-hidden="true">
+            <DynamicMenuImage
+              src={menu.business.coverUrl}
+              fallback="/images/cafe-hero.png"
+              alt=""
+              sizes="100vw"
+              priority
+            />
+          </div>
+          <div className="pm-hero-scrim" aria-hidden="true" />
+          <div className="pm-hero-grain" aria-hidden="true" />
+          <motion.div
+            className="pm-hero-content"
+            initial={reduceMotion ? false : { opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <motion.div
+              className="pm-hero-mark"
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.88 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.08, duration: 0.6 }}
+              aria-hidden="true"
+            >
+              {menu.business.logoUrl ? (
+                <Image
+                  src={menu.business.logoUrl}
+                  alt=""
+                  fill
+                  sizes="76px"
+                  unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
+                />
+              ) : (
+                <>
+                  <span className="pm-mark-line" />
+                  <Coffee size={31} strokeWidth={1.25} />
+                  <span className="pm-mark-line" />
+                </>
+              )}
+            </motion.div>
+            <div
+              className={`pm-open-pill ${status.isOpen ? "is-open" : "is-closed"}`}
+            >
+              <span aria-hidden="true" />
+              {status.isOpen ? labels.open : labels.closed}
+              {status.isOpen && status.closes
+                ? ` · ${labels.until} ${clockLabel(status.closes, locale)}`
+                : ""}
+            </div>
+            <p className="pm-hero-overline">
+              <span />
+              {labels.heroKicker}
+            </p>
+            <h1 id="hero-title">{name}</h1>
+            {shortDescription ? (
+              <p className="pm-hero-description">{shortDescription}</p>
+            ) : null}
+            <div className="pm-hero-actions">
+              <a className="pm-button pm-button-light" href="#menu">
+                {labels.explore}
+                <ArrowDown size={17} />
+              </a>
+              {(address || menu.business.contacts.maps) && (
+                <a className="pm-button pm-button-ghost" href="#visit">
+                  <MapPin size={17} />
+                  {labels.findUs}
+                </a>
+              )}
+            </div>
+          </motion.div>
+          <div className="pm-hero-side-note" aria-hidden="true">
+            <span>ROASTED WITH CARE</span>
+            <i />
+            <span>EST. 2020</span>
+          </div>
+          <a className="pm-scroll-cue" href="#menu" aria-label={labels.explore}>
+            <span>{labels.menu}</span>
+            <i>
+              <ArrowDown size={16} />
+            </i>
+          </a>
+        </section>
+
+        <section className="pm-menu-section" id="menu">
+          <div className="pm-menu-intro">
+            <motion.div
+              className="pm-section-heading"
+              {...animationProps(reduceMotion)}
+            >
+              <p className="pm-eyebrow">{labels.allItems}</p>
+              <h2>
+                {labels.menuTitle} <em>{labels.menuTitleEmphasis}</em>
+              </h2>
+            </motion.div>
+            <motion.div
+              className="pm-search-wrap"
+              {...animationProps(reduceMotion, 0.08)}
+            >
+              <Search size={20} aria-hidden="true" />
+              <label className="pm-sr-only" htmlFor="menu-search">
+                {labels.searchLabel}
+              </label>
+              <input
+                id="menu-search"
+                type="search"
+                inputMode="search"
+                autoComplete="off"
+                placeholder={labels.search}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <AnimatePresence>
+                {query ? (
+                  <motion.button
+                    type="button"
+                    className="pm-search-clear"
+                    aria-label={labels.clearSearch}
+                    onClick={() => setQuery("")}
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                  >
+                    <X size={15} />
+                  </motion.button>
+                ) : null}
+              </AnimatePresence>
+            </motion.div>
+          </div>
+
+          {loadError ? (
+            <div className="pm-notice" role="status">
+              <span>
+                <Check size={15} />
+              </span>
+              {labels.liveFallback}
+            </div>
+          ) : null}
+
+          {hasMenu ? (
+            <>
+              <div className="pm-category-sticky" ref={categoryBarRef}>
+                <nav
+                  className="pm-category-nav"
+                  aria-label={labels.categories}
+                >
+                  {visibleCategories.map((category) => (
+                    <button
+                      key={category.id}
+                      type="button"
+                      data-category-tab={category.id}
+                      aria-current={
+                        displayedActiveCategory === category.id
+                          ? "true"
+                          : undefined
+                      }
+                      className={
+                        displayedActiveCategory === category.id
+                          ? "is-active"
+                          : ""
+                      }
+                      onClick={() => scrollToCategory(category.id)}
+                    >
+                      {resolveText(category.name, locale, fallbackLocale)}
+                      {displayedActiveCategory === category.id ? (
+                        <motion.span
+                          className="pm-active-indicator"
+                          layoutId="active-menu-category"
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 38,
+                          }}
+                        />
+                      ) : null}
+                    </button>
+                  ))}
+                </nav>
+              </div>
+
+              {featured.length > 0 ? (
+                <section
+                  className="pm-featured"
+                  aria-labelledby="featured-heading"
+                >
+                  <motion.div
+                    className="pm-featured-heading"
+                    {...animationProps(reduceMotion)}
+                  >
+                    <div>
+                      <p className="pm-eyebrow">{labels.featuredEyebrow}</p>
+                      <h2 id="featured-heading">{labels.featuredTitle}</h2>
+                    </div>
+                    <p>{labels.featuredCopy}</p>
+                  </motion.div>
+                  <div className="pm-feature-grid">
+                    {featured.map((item, index) => (
+                      <FeaturedCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        locale={locale}
+                        fallbackLocale={fallbackLocale}
+                        currency={menu.business.currency}
+                        labels={labels}
+                        onOpen={setSelectedItem}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <div className="pm-category-sections">
+                {visibleCategories.map((category, categoryIndex) => {
+                  const categoryItems =
+                    filteredByCategory.get(category.id) || [];
+                  const description = resolveText(
+                    category.description,
+                    locale,
+                    fallbackLocale,
+                  );
+                  return (
+                    <section
+                      className="pm-category-section"
+                      id={`menu-category-${category.id}`}
+                      key={category.id}
+                      aria-labelledby={`category-heading-${category.id}`}
+                    >
+                      <motion.div
+                        className="pm-category-heading"
+                        {...animationProps(reduceMotion)}
+                      >
+                        <div className="pm-category-count" aria-hidden="true">
+                          {String(categoryIndex + 1).padStart(2, "0")}
+                        </div>
+                        <div>
+                          <h2 id={`category-heading-${category.id}`}>
+                            {resolveText(
+                              category.name,
+                              locale,
+                              fallbackLocale,
+                            )}
+                          </h2>
+                          {description ? <p>{description}</p> : null}
+                        </div>
+                        <span className="pm-category-rule" aria-hidden="true" />
+                        <span className="pm-category-total">
+                          {categoryItems.length}
+                        </span>
+                      </motion.div>
+                      <div className="pm-item-grid">
+                        {categoryItems.map((item, index) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            index={index}
+                            locale={locale}
+                            fallbackLocale={fallbackLocale}
+                            currency={menu.business.currency}
+                            labels={labels}
+                            onOpen={setSelectedItem}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+
+                {visibleCategories.length === 0 ? (
+                  <div className="pm-empty-state" role="status">
+                    <span>
+                      <Search size={24} />
+                    </span>
+                    <h2>{labels.noResults}</h2>
+                    <p>{labels.noResultsCopy}</p>
+                    <button type="button" onClick={() => setQuery("")}>
+                      {labels.clear}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <div className="pm-empty-state pm-empty-menu" role="status">
+              <span>
+                <Coffee size={25} />
+              </span>
+              <h2>{labels.emptyTitle}</h2>
+              <p>{labels.emptyCopy}</p>
+            </div>
+          )}
+        </section>
+
+        <section className="pm-visit" id="visit">
+          <div className="pm-visit-intro">
+            <motion.div {...animationProps(reduceMotion)}>
+              <p className="pm-eyebrow">{labels.visit}</p>
+              <h2>{labels.visitTitle}</h2>
+            </motion.div>
+            <motion.p {...animationProps(reduceMotion, 0.08)}>
+              {about || labels.visitCopy}
+            </motion.p>
+          </div>
+
+          <div className="pm-visit-grid">
+            <motion.section
+              className="pm-info-card pm-hours-card"
+              aria-labelledby="hours-heading"
+              {...animationProps(reduceMotion)}
+            >
+              <div className="pm-info-card-heading">
+                <span>
+                  <Clock3 size={19} />
+                </span>
+                <div>
+                  <p className="pm-card-label">{labels.hours}</p>
+                  <h3 id="hours-heading">
+                    {status.isOpen ? labels.open : labels.closed}
+                  </h3>
+                </div>
+              </div>
+              <OpeningHoursPanel
+                hours={menu.business.openingHours}
+                locale={locale}
+                labels={labels}
+                currentDay={status.day}
+              />
+            </motion.section>
+
+            <motion.section
+              className="pm-location-card"
+              aria-label={labels.directions}
+              {...animationProps(reduceMotion, 0.06)}
+            >
+              <div className="pm-map-pattern" aria-hidden="true">
+                <span className="pm-map-road pm-road-one" />
+                <span className="pm-map-road pm-road-two" />
+                <span className="pm-map-road pm-road-three" />
+                <i className="pm-map-pin">
+                  <MapPin size={23} />
+                </i>
+              </div>
+              <div className="pm-location-content">
+                <span className="pm-location-icon">
+                  <MapPin size={19} />
+                </span>
+                <p className="pm-card-label">{labels.directions}</p>
+                <h3 id="location-heading">{name}</h3>
+                {address ? <p>{address}</p> : null}
+                {menu.business.contacts.maps ? (
+                  <a
+                    href={safeHref(menu.business.contacts.maps)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {labels.getDirections}
+                    <ArrowUpRight size={16} />
+                  </a>
+                ) : null}
+              </div>
+            </motion.section>
+
+            {hasContacts || hasSocial ? (
+              <motion.section
+                className="pm-info-card pm-contact-card"
+                aria-labelledby="contact-heading"
+                {...animationProps(reduceMotion, 0.12)}
+              >
+                <div className="pm-info-card-heading">
+                  <span>
+                    <Phone size={18} />
+                  </span>
+                  <div>
+                    <p className="pm-card-label">{labels.contact}</p>
+                    <h3 id="contact-heading">{labels.follow}</h3>
+                  </div>
+                </div>
+                <div className="pm-contact-links">
+                  {menu.business.contacts.phone ? (
+                    <a
+                      href={safeHref(
+                        menu.business.contacts.phone,
+                        "phone",
+                      )}
+                    >
+                      <Phone size={17} />
+                      <span>{menu.business.contacts.phone}</span>
+                      <ArrowUpRight size={15} />
+                    </a>
+                  ) : null}
+                  {menu.business.contacts.whatsapp ? (
+                    <a
+                      href={whatsappHref(menu.business.contacts.whatsapp)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <span className="pm-wa-icon">W</span>
+                      <span>WhatsApp</span>
+                      <ArrowUpRight size={15} />
+                    </a>
+                  ) : null}
+                  {menu.business.contacts.email ? (
+                    <a
+                      href={safeHref(
+                        menu.business.contacts.email,
+                        "mail",
+                      )}
+                    >
+                      <Mail size={17} />
+                      <span>{menu.business.contacts.email}</span>
+                      <ArrowUpRight size={15} />
+                    </a>
+                  ) : null}
+                  {menu.business.contacts.website ? (
+                    <a
+                      href={safeHref(menu.business.contacts.website)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Globe2 size={17} />
+                      <span>{menu.business.contacts.website}</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  ) : null}
+                </div>
+                {hasSocial ? (
+                  <div className="pm-socials">
+                    {menu.business.contacts.instagram ? (
+                      <a
+                        href={safeHref(menu.business.contacts.instagram)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Instagram"
+                      >
+                        <AtSign size={18} />
+                      </a>
+                    ) : null}
+                    {menu.business.contacts.facebook ? (
+                      <a
+                        href={safeHref(menu.business.contacts.facebook)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Facebook"
+                      >
+                        <MessageCircle size={18} />
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </motion.section>
+            ) : null}
+          </div>
+        </section>
+      </main>
+
+      <footer className="pm-footer">
+        <div className="pm-footer-mark" aria-hidden="true">
+          <Coffee size={23} strokeWidth={1.35} />
+        </div>
+        <div>
+          <a href="#top">{name}</a>
+          <p>{labels.madeWith}</p>
+        </div>
+        <div className="pm-footer-meta">
+          {menu.publishedAt ? (
+            <span>
+              © {new Date(menu.publishedAt).getFullYear() || new Date().getFullYear()}
+            </span>
+          ) : (
+            <span>© {new Date().getFullYear()}</span>
+          )}
+          <a href="#top">
+            {labels.backToTop}
+            <ArrowDown className="pm-arrow-up" size={15} />
+          </a>
+        </div>
+      </footer>
+
+      <ItemDialog
+        item={selectedItem}
+        locale={locale}
+        fallbackLocale={fallbackLocale}
+        currency={menu.business.currency}
+        labels={labels}
+        onDismiss={() => setSelectedItem(null)}
+      />
+    </div>
+  );
+}
+
+export function PublicMenuSkeleton() {
+  return (
+    <div className="public-menu pm-skeleton-page" aria-busy="true">
+      <span className="pm-sr-only">Loading menu</span>
+      <div className="pm-skeleton-hero pm-shimmer" />
+      <div className="pm-skeleton-content">
+        <div className="pm-skeleton-title pm-shimmer" />
+        <div className="pm-skeleton-search pm-shimmer" />
+        <div className="pm-skeleton-grid">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div className="pm-skeleton-card pm-shimmer" key={index} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

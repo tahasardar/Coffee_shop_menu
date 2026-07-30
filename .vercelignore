@@ -1,0 +1,11 @@
+.env*
+service.json
+service*.json
+client_secret*.json
+google-credentials*.json
+idea.txt
+tests
+playwright-report
+test-results
+coverage
+
