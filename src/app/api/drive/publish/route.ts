@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         : (JSON.parse(text) as unknown);
     const result = await service.publishDraft(setup, input, {
       expectedDraftEtag,
-      expectedPublishedZipEtag: expectedPublishedEtag,
+      expectedPublishedEtag,
     });
 
     try {
@@ -81,17 +81,17 @@ export async function POST(request: Request) {
         revision: result.menu.revision,
         publishedAt: result.menu.publishedAt,
         publishedMenuFileId: setup.publishedMenuFileId,
-        publishedMenuZipFileId: setup.publishedMenuZipFileId,
+        publishedMenuFolderId: setup.publishedMenuFolderId,
+        publishedManifestFileId: setup.publishedManifestFileId,
         draftSynchronized: result.draftSynchronized,
+        manifestSynchronized: result.manifestSynchronized,
         warnings: result.warnings,
         pendingAssetCleanupFileIds:
           result.pendingAssetCleanupFileIds,
+        pendingTrashFileIds: result.pendingTrashFileIds,
         draftEtag: result.draftFile?.etag ?? null,
-        publishedEtag: result.publishedZipFile.etag ?? null,
-        publishedZipEtag: result.publishedZipFile.etag ?? null,
-        publishedJsonEtag: result.publishedFile.etag ?? null,
-        publishedJsonSynchronized:
-          result.publishedJsonSynchronized,
+        publishedEtag: result.publishedFile.etag ?? null,
+        manifestEtag: result.manifestFile?.etag ?? null,
       },
       {
         headers: {
@@ -99,15 +99,11 @@ export async function POST(request: Request) {
           ...(result.draftFile?.etag
             ? { "x-draft-etag": result.draftFile.etag }
             : {}),
-          ...(result.publishedZipFile.etag
-            ? {
-                "x-published-etag": result.publishedZipFile.etag,
-                "x-published-zip-etag":
-                  result.publishedZipFile.etag,
-              }
-            : {}),
           ...(result.publishedFile.etag
-            ? { "x-published-json-etag": result.publishedFile.etag }
+            ? { "x-published-etag": result.publishedFile.etag }
+            : {}),
+          ...(result.manifestFile?.etag
+            ? { "x-manifest-etag": result.manifestFile.etag }
             : {}),
         },
       },

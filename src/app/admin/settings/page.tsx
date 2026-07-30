@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { reconnectGoogleDrive } from "@/app/admin/settings/actions";
 import { useAdminEditor } from "@/components/admin/editor-context";
 import {
   Badge,
@@ -39,7 +40,8 @@ export default function SettingsPage() {
     lastSavedAt,
     publishedRevision,
     publishedFileId,
-    publishedZipFileId,
+    publishedFolderUrl,
+    environmentMatches,
     resetDraft,
   } = useAdminEditor();
   const [setupState, setSetupState] = useState<
@@ -48,20 +50,10 @@ export default function SettingsPage() {
     | { status: "success" }
     | { status: "error"; message: string }
   >({ status: "idle" });
-  const [copied, setCopied] = useState<
-    "zip" | "zip-link" | "json" | null
-  >(null);
+  const [copied, setCopied] = useState<"folder" | "json" | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
-  const publishedZipShareUrl = publishedZipFileId
-    ? `https://drive.google.com/file/d/${encodeURIComponent(
-        publishedZipFileId,
-      )}/view?usp=sharing`
-    : null;
 
-  function reconnect() {
-    const callback = encodeURIComponent("/admin/settings");
-    window.location.href = `/api/auth/signin/google?callbackUrl=${callback}`;
-  }
+  const needsWorkspace = driveStatus === "connected" && !driveConfigured;
 
   async function createWorkspace() {
     setSetupState({ status: "working" });
@@ -75,7 +67,7 @@ export default function SettingsPage() {
 
   async function copyFileId(
     value: string | null,
-    target: "zip" | "zip-link" | "json",
+    target: "folder" | "json",
   ) {
     if (!value) return;
     try {
@@ -141,36 +133,35 @@ export default function SettingsPage() {
                       : "Access may have expired or been revoked. Existing files are not deleted."}
                 </p>
               </div>
-              <Button
-                size="small"
-                variant={
-                  driveStatus === "connected" && driveConfigured
-                    ? "secondary"
-                    : "primary"
-                }
-                onClick={
-                  driveStatus === "connected" && !driveConfigured
-                    ? () => void createWorkspace()
-                    : reconnect
-                }
-                disabled={
-                  driveStatus === "checking" ||
-                  setupState.status === "working"
-                }
-              >
-                {driveStatus === "connected" && !driveConfigured ? (
+              {needsWorkspace ? (
+                <Button
+                  size="small"
+                  variant="primary"
+                  onClick={() => void createWorkspace()}
+                  disabled={setupState.status === "working"}
+                >
                   <Folder size={14} />
-                ) : (
-                  <Link2 size={14} />
-                )}
-                {setupState.status === "working"
-                  ? "Creating…"
-                  : driveStatus === "connected"
-                    ? driveConfigured
+                  {setupState.status === "working"
+                    ? "Creating…"
+                    : "Create Drive workspace"}
+                </Button>
+              ) : (
+                <form action={reconnectGoogleDrive}>
+                  <Button
+                    type="submit"
+                    size="small"
+                    variant={
+                      driveStatus === "connected" ? "secondary" : "primary"
+                    }
+                    disabled={driveStatus === "checking"}
+                  >
+                    <Link2 size={14} />
+                    {driveStatus === "connected"
                       ? "Reconnect"
-                      : "Create Drive workspace"
-                    : "Connect Drive"}
-              </Button>
+                      : "Connect Drive"}
+                  </Button>
+                </form>
+              )}
             </div>
             {setupState.status === "success" ? (
               <div style={{ marginTop: 13 }}>
@@ -263,11 +254,21 @@ export default function SettingsPage() {
               </div>
               <div className="admin-drive-file">
                 <span>
-                  <FileArchive size={15} />
+                  <ImageIcon size={15} />
                 </span>
                 <span>
-                  <strong>published-menu.zip</strong>
-                  <small>Primary public bundle read by the website</small>
+                  <strong>images/</strong>
+                  <small>Private originals you upload while editing</small>
+                </span>
+                <Badge tone="neutral">Private</Badge>
+              </div>
+              <div className="admin-drive-file">
+                <span>
+                  <Folder size={16} />
+                </span>
+                <span>
+                  <strong>Daily Dose Public Menu/</strong>
+                  <small>The folder DATA_DRIVE_LINK points at</small>
                 </span>
                 <Badge tone="success">Public read</Badge>
               </div>
@@ -277,19 +278,29 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>published-menu.json</strong>
-                  <small>Compatibility backup for earlier deployments</small>
+                  <small>The live menu read by the website</small>
                 </span>
-                <Badge tone="info">Backup</Badge>
+                <Badge tone="success">Public read</Badge>
+              </div>
+              <div className="admin-drive-file">
+                <span>
+                  <FileArchive size={15} />
+                </span>
+                <span>
+                  <strong>manifest.json</strong>
+                  <small>Size and checksum of every published file</small>
+                </span>
+                <Badge tone="success">Public read</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
                   <ImageIcon size={15} />
                 </span>
                 <span>
-                  <strong>images/</strong>
-                  <small>Logo, cover, category, and item subfolders</small>
+                  <strong>assets/</strong>
+                  <small>Public copies of the images the menu references</small>
                 </span>
-                <Badge tone="info">Mixed access</Badge>
+                <Badge tone="success">Public read</Badge>
               </div>
               </div>
             ) : (
@@ -303,18 +314,26 @@ export default function SettingsPage() {
           <Panel>
             <PanelHeader
               title="Published menu bootstrap"
-              description="The public website needs the permanent published-menu.zip Drive file ID in Vercel."
+              description="The public website reads the menu straight out of this Drive folder."
+              action={
+                environmentMatches ? (
+                  <Badge tone="success">
+                    <ShieldCheck size={12} />
+                    DATA_DRIVE_LINK matches
+                  </Badge>
+                ) : null
+              }
             />
-            <Callout tone="info" title="The ZIP file ID stays stable">
-              Every publish updates the existing ZIP bundle in place. The JSON
-              file remains available as a compatibility backup.
+            <Callout tone="info" title="The folder link stays stable">
+              Every publish replaces published-menu.json and manifest.json
+              inside this same folder, so the link never changes.
             </Callout>
             <div className="admin-file-id-stack">
               <div className="admin-file-id-box">
                 <span>
-                  <small>Primary published-menu.zip file ID</small>
+                  <small>Public menu folder link</small>
                   <code>
-                    {publishedZipFileId || "Not created or configured yet"}
+                    {publishedFolderUrl || "Not created or configured yet"}
                   </code>
                 </span>
                 <div className="admin-file-id-actions">
@@ -322,37 +341,22 @@ export default function SettingsPage() {
                     variant="secondary"
                     size="small"
                     onClick={() =>
-                      void copyFileId(publishedZipFileId, "zip")
+                      void copyFileId(publishedFolderUrl, "folder")
                     }
-                    disabled={!publishedZipFileId}
+                    disabled={!publishedFolderUrl}
                   >
-                    {copied === "zip" ? (
-                      <Check size={14} />
-                    ) : (
-                      <Copy size={14} />
-                    )}
-                    {copied === "zip" ? "Copied" : "Copy ZIP ID"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() =>
-                      void copyFileId(publishedZipShareUrl, "zip-link")
-                    }
-                    disabled={!publishedZipShareUrl}
-                  >
-                    {copied === "zip-link" ? (
+                    {copied === "folder" ? (
                       <Check size={14} />
                     ) : (
                       <Link2 size={14} />
                     )}
-                    {copied === "zip-link" ? "Copied" : "Copy ZIP link"}
+                    {copied === "folder" ? "Copied" : "Copy folder link"}
                   </Button>
                 </div>
               </div>
               <div className="admin-file-id-box">
                 <span>
-                  <small>Backup published-menu.json file ID</small>
+                  <small>published-menu.json file ID</small>
                   <code>{publishedFileId || "Not created or configured yet"}</code>
                 </span>
                 <Button
@@ -366,18 +370,17 @@ export default function SettingsPage() {
                   ) : (
                     <Copy size={14} />
                   )}
-                  {copied === "json" ? "Copied" : "Copy backup ID"}
+                  {copied === "json" ? "Copied" : "Copy file ID"}
                 </Button>
               </div>
             </div>
             <div className="admin-steps">
               <div className="admin-step">
                 <div>
-                  <strong>Copy the stable file ID above</strong>
+                  <strong>Copy the folder link above</strong>
                   <p>
-                    The primary published-menu.zip ID is recommended. The
-                    copied ZIP share link is also accepted; do not use the
-                    enclosing folder or JSON backup.
+                    Use the enclosing public folder, not an individual file.
+                    A raw folder ID is accepted too.
                   </p>
                 </div>
               </div>
@@ -392,13 +395,16 @@ export default function SettingsPage() {
               </div>
               <div className="admin-step">
                 <div>
-                  <strong>Add the environment variable</strong>
+                  <strong>Add the environment variables</strong>
                   <p>
-                    Name it{" "}
+                    Set{" "}
+                    <code className="admin-code">DATA_DRIVE_LINK</code> to the
+                    copied folder link, and{" "}
                     <code className="admin-code">
-                      GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID
+                      GOOGLE_DRIVE_PUBLIC_API_KEY
                     </code>{" "}
-                    and paste the ZIP ID or copied ZIP link as its value.
+                    to a Drive-restricted API key so the site can read the
+                    folder.
                   </p>
                 </div>
               </div>
@@ -406,7 +412,7 @@ export default function SettingsPage() {
                 <div>
                   <strong>Redeploy once</strong>
                   <p>
-                    Future publishes update that same file and require no redeploy.
+                    Future publishes update that same folder and require no redeploy.
                   </p>
                 </div>
               </div>

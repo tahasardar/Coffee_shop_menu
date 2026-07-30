@@ -7,6 +7,10 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function driveFolderUrl(folderId: string): string {
+  return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
+}
+
 export async function POST(request: Request) {
   try {
     assertSameOriginMutation(request);
@@ -14,26 +18,27 @@ export async function POST(request: Request) {
     const existing = await service.findSetup();
     const setup = existing ?? (await service.setup());
     const versions = await service.getSetupFileVersions(setup);
+    const publishedMenuFolderUrl = driveFolderUrl(
+      setup.publishedMenuFolderId,
+    );
 
     return Response.json(
       {
         created: !existing,
         publishedMenuFileId: setup.publishedMenuFileId,
-        publishedMenuZipFileId: setup.publishedMenuZipFileId,
+        publishedMenuFolderId: setup.publishedMenuFolderId,
+        publishedMenuFolderUrl,
+        publishedAssetsFolderId: setup.publishedAssetsFolderId,
+        publishedManifestFileId: setup.publishedManifestFileId,
         draftEtag: versions.draftFile.etag,
-        publishedEtag: versions.publishedZipFile.etag,
-        publishedZipEtag: versions.publishedZipFile.etag,
-        publishedJsonEtag: versions.publishedFile.etag,
+        publishedEtag: versions.publishedFile.etag,
+        manifestEtag: versions.manifestFile.etag,
         message: existing
           ? "The existing app-owned Drive folder is connected."
-          : "The app-owned Drive folder and stable public menu file were created.",
+          : "The app-owned Drive folder and public menu folder were created.",
         vercelEnvironmentVariable: {
-          name: "GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID",
-          value: setup.publishedMenuZipFileId,
-        },
-        compatibilityEnvironmentVariable: {
-          name: "GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID",
-          value: setup.publishedMenuFileId,
+          name: "DATA_DRIVE_LINK",
+          value: publishedMenuFolderUrl,
         },
       },
       {
@@ -41,9 +46,8 @@ export async function POST(request: Request) {
         headers: {
           "cache-control": "no-store",
           "x-draft-etag": versions.draftFile.etag!,
-          "x-published-etag": versions.publishedZipFile.etag!,
-          "x-published-zip-etag": versions.publishedZipFile.etag!,
-          "x-published-json-etag": versions.publishedFile.etag!,
+          "x-published-etag": versions.publishedFile.etag!,
+          "x-manifest-etag": versions.manifestFile.etag!,
         },
       },
     );

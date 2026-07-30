@@ -23,9 +23,8 @@ export async function GET(request: Request) {
       headers: {
         "cache-control": "private, no-store",
         etag: snapshot.file.etag!,
-        "x-published-etag": versions.publishedZipFile.etag!,
-        "x-published-zip-etag": versions.publishedZipFile.etag!,
-        "x-published-json-etag": versions.publishedFile.etag!,
+        "x-published-etag": versions.publishedFile.etag!,
+        "x-manifest-etag": versions.manifestFile.etag!,
       },
     });
   } catch (error) {

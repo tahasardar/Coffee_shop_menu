@@ -1,7 +1,15 @@
-import { getRequestDriveContext, privateApiErrorResponse } from "@/lib/server/api/drive-route";
+import { extractDriveFolderReference } from "@/lib/drive/file-id";
+import {
+  getRequestDriveContext,
+  privateApiErrorResponse,
+} from "@/lib/server/api/drive-route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function driveFolderUrl(folderId: string): string {
+  return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
+}
 
 export async function GET(request: Request) {
   try {
@@ -10,31 +18,35 @@ export async function GET(request: Request) {
     const versions = setup
       ? await service.getSetupFileVersions(setup)
       : null;
+    const environmentFolderLink =
+      process.env.DATA_DRIVE_LINK?.trim() || null;
+    const environmentFolderId = environmentFolderLink
+      ? (extractDriveFolderReference(environmentFolderLink)?.folderId ?? null)
+      : null;
 
     return Response.json(
       {
         connected: true,
         configured: Boolean(setup),
         publishedMenuFileId: setup?.publishedMenuFileId ?? null,
-        publishedMenuZipFileId:
-          setup?.publishedMenuZipFileId ?? null,
+        publishedMenuFolderId: setup?.publishedMenuFolderId ?? null,
+        publishedMenuFolderUrl: setup
+          ? driveFolderUrl(setup.publishedMenuFolderId)
+          : null,
+        publishedAssetsFolderId: setup?.publishedAssetsFolderId ?? null,
+        publishedManifestFileId:
+          setup?.publishedManifestFileId ?? null,
         draftEtag: versions?.draftFile.etag ?? null,
-        publishedEtag: versions?.publishedZipFile.etag ?? null,
-        publishedZipEtag: versions?.publishedZipFile.etag ?? null,
-        publishedJsonEtag: versions?.publishedFile.etag ?? null,
+        publishedEtag: versions?.publishedFile.etag ?? null,
+        manifestEtag: versions?.manifestFile.etag ?? null,
         pendingAssetCleanupCount:
           setup?.pendingAssetCleanupFileIds.length ?? 0,
-        pendingPublishedJsonSync:
-          setup?.pendingPublishedJsonSync ?? false,
-        environmentFileId:
-          process.env.GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID?.trim() ?? null,
-        environmentZipFileId:
-          process.env.GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID?.trim() ??
-          null,
+        pendingTrashCount: setup?.pendingTrashFileIds.length ?? 0,
+        pendingManifestSync: setup?.pendingManifestSync ?? false,
+        environmentFolderLink,
+        environmentFolderId,
         environmentMatches: Boolean(
-          setup &&
-            process.env.GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID?.trim() ===
-              setup.publishedMenuZipFileId,
+          setup && environmentFolderId === setup.publishedMenuFolderId,
         ),
       },
       { headers: { "cache-control": "no-store" } },

@@ -29,7 +29,7 @@ type PublishResult =
   | { ok: false; issues: PublishIssue[]; message: string };
 
 type DriveSetupResult =
-  | { ok: true; publishedFileId: string }
+  | { ok: true; publishedFileId: string; publishedFolderUrl: string }
   | { ok: false; message: string };
 
 type AdminEditorContextValue = {
@@ -50,7 +50,9 @@ type AdminEditorContextValue = {
   publishedRevision: number;
   lastPublishedAt: Date | null;
   publishedFileId: string | null;
-  publishedZipFileId: string | null;
+  publishedFolderId: string | null;
+  publishedFolderUrl: string | null;
+  environmentMatches: boolean;
   publishing: boolean;
   validateForPublish: () => PublishIssue[];
   publishDraft: () => Promise<PublishResult>;
@@ -66,9 +68,10 @@ type DriveStatusResponse = {
   connected?: boolean;
   configured?: boolean;
   publishedMenuFileId?: string | null;
-  publishedMenuZipFileId?: string | null;
-  environmentFileId?: string | null;
-  environmentZipFileId?: string | null;
+  publishedMenuFolderId?: string | null;
+  publishedMenuFolderUrl?: string | null;
+  environmentFolderLink?: string | null;
+  environmentMatches?: boolean;
   draftEtag?: string | null;
   publishedEtag?: string | null;
 };
@@ -137,11 +140,12 @@ async function saveDraftRemotely(
 export function AdminEditorProvider({
   children,
   publishedFileId: initialPublishedFileId = null,
-  publishedZipFileId: initialPublishedZipFileId = null,
+  publishedFolderLink: initialPublishedFolderLink = null,
 }: {
   children: ReactNode;
   publishedFileId?: string | null;
-  publishedZipFileId?: string | null;
+  /** Raw DATA_DRIVE_LINK value, shown until Drive reports the live folder. */
+  publishedFolderLink?: string | null;
 }) {
   const [draft, setDraft] = useState<MenuDraft>(() => cloneDraft(mockDraftMenu));
   const [hydrated, setHydrated] = useState(false);
@@ -153,8 +157,13 @@ export function AdminEditorProvider({
   const [publishedFileId, setPublishedFileId] = useState<string | null>(
     initialPublishedFileId,
   );
-  const [publishedZipFileId, setPublishedZipFileId] =
-    useState<string | null>(initialPublishedZipFileId);
+  const [publishedFolderId, setPublishedFolderId] = useState<string | null>(
+    null,
+  );
+  const [publishedFolderUrl, setPublishedFolderUrl] = useState<
+    string | null
+  >(initialPublishedFolderLink);
+  const [environmentMatches, setEnvironmentMatches] = useState(false);
   const [publishedRevision, setPublishedRevision] = useState(0);
   const [lastPublishedAt, setLastPublishedAt] = useState<Date | null>(null);
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(false);
@@ -245,15 +254,15 @@ export function AdminEditorProvider({
           );
           setDriveConfigured(Boolean(status.configured));
           setPublishedFileId(
-            status.publishedMenuFileId ??
-              status.environmentFileId ??
-              initialPublishedFileId,
+            status.publishedMenuFileId ?? initialPublishedFileId,
           );
-          setPublishedZipFileId(
-            status.publishedMenuZipFileId ??
-              status.environmentZipFileId ??
-              initialPublishedZipFileId,
+          setPublishedFolderId(status.publishedMenuFolderId ?? null);
+          setPublishedFolderUrl(
+            status.publishedMenuFolderUrl ??
+              status.environmentFolderLink ??
+              initialPublishedFolderLink,
           );
+          setEnvironmentMatches(Boolean(status.environmentMatches));
           draftEtag.current = status.draftEtag ?? null;
           publishedEtag.current = status.publishedEtag ?? null;
 
@@ -334,7 +343,7 @@ export function AdminEditorProvider({
     }
 
     void hydrateWorkspace();
-  }, [initialPublishedFileId, initialPublishedZipFileId, saveDriveDraft]);
+  }, [initialPublishedFileId, initialPublishedFolderLink, saveDriveDraft]);
 
   const persistDraft = useCallback(
     async (snapshot: MenuDraft, version: number) => {
@@ -432,15 +441,15 @@ export function AdminEditorProvider({
       setDriveStatus(connected ? "connected" : "disconnected");
       setDriveConfigured(Boolean(status.configured));
       setPublishedFileId(
-        status.publishedMenuFileId ??
-          status.environmentFileId ??
-          initialPublishedFileId,
+        status.publishedMenuFileId ?? initialPublishedFileId,
       );
-      setPublishedZipFileId(
-        status.publishedMenuZipFileId ??
-          status.environmentZipFileId ??
-          initialPublishedZipFileId,
+      setPublishedFolderId(status.publishedMenuFolderId ?? null);
+      setPublishedFolderUrl(
+        status.publishedMenuFolderUrl ??
+          status.environmentFolderLink ??
+          initialPublishedFolderLink,
       );
+      setEnvironmentMatches(Boolean(status.environmentMatches));
       if (connected && status.configured) {
         if (!status.draftEtag || !status.publishedEtag) {
           throw new Error(
@@ -462,7 +471,7 @@ export function AdminEditorProvider({
   }, [
     draft,
     initialPublishedFileId,
-    initialPublishedZipFileId,
+    initialPublishedFolderLink,
     saveDriveDraft,
     setDriveStatus,
   ]);
@@ -474,7 +483,8 @@ export function AdminEditorProvider({
       const response = await fetch("/api/drive/setup", { method: "POST" });
       const body = (await response.json().catch(() => ({}))) as {
         publishedMenuFileId?: string;
-        publishedMenuZipFileId?: string;
+        publishedMenuFolderId?: string;
+        publishedMenuFolderUrl?: string;
         draftEtag?: string;
         publishedEtag?: string;
         error?: { message?: string };
@@ -482,7 +492,8 @@ export function AdminEditorProvider({
       if (
         !response.ok ||
         !body.publishedMenuFileId ||
-        !body.publishedMenuZipFileId ||
+        !body.publishedMenuFolderId ||
+        !body.publishedMenuFolderUrl ||
         !body.draftEtag ||
         !body.publishedEtag
       ) {
@@ -503,7 +514,8 @@ export function AdminEditorProvider({
       setDriveStatus("connected");
       setDriveConfigured(true);
       setPublishedFileId(body.publishedMenuFileId);
-      setPublishedZipFileId(body.publishedMenuZipFileId);
+      setPublishedFolderId(body.publishedMenuFolderId);
+      setPublishedFolderUrl(body.publishedMenuFolderUrl);
       draftEtag.current = body.draftEtag;
       publishedEtag.current = body.publishedEtag;
       await saveDriveDraft(draft);
@@ -512,7 +524,11 @@ export function AdminEditorProvider({
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
       setSaveState("saved");
       setLastSavedAt(new Date());
-      return { ok: true, publishedFileId: body.publishedMenuFileId };
+      return {
+        ok: true,
+        publishedFileId: body.publishedMenuFileId,
+        publishedFolderUrl: body.publishedMenuFolderUrl,
+      };
     } catch (error) {
       setDriveStatusState(workspaceCreated ? "connected" : "disconnected");
       if (workspaceCreated) setDriveConfigured(true);
@@ -577,7 +593,7 @@ export function AdminEditorProvider({
         revision?: number;
         publishedAt?: string;
         publishedMenuFileId?: string;
-        publishedMenuZipFileId?: string;
+        publishedMenuFolderId?: string;
         draftSynchronized?: boolean;
         draftEtag?: string | null;
         publishedEtag?: string | null;
@@ -596,8 +612,8 @@ export function AdminEditorProvider({
       if (serverResult.publishedMenuFileId) {
         setPublishedFileId(serverResult.publishedMenuFileId);
       }
-      if (serverResult.publishedMenuZipFileId) {
-        setPublishedZipFileId(serverResult.publishedMenuZipFileId);
+      if (serverResult.publishedMenuFolderId) {
+        setPublishedFolderId(serverResult.publishedMenuFolderId);
       }
       publishedEtag.current =
         response.headers.get("x-published-etag") ??
@@ -684,7 +700,9 @@ export function AdminEditorProvider({
       publishedRevision,
       lastPublishedAt,
       publishedFileId,
-      publishedZipFileId,
+      publishedFolderId,
+      publishedFolderUrl,
+      environmentMatches,
       publishing,
       validateForPublish,
       publishDraft,
@@ -705,7 +723,9 @@ export function AdminEditorProvider({
       publishedRevision,
       lastPublishedAt,
       publishedFileId,
-      publishedZipFileId,
+      publishedFolderId,
+      publishedFolderUrl,
+      environmentMatches,
       publishing,
       validateForPublish,
       publishDraft,

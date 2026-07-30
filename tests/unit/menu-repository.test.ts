@@ -392,7 +392,9 @@ describe("public menu repository", () => {
   });
 
   it("keeps ZIP and standalone JSON as migration fallbacks", async () => {
-    const zipFetch = vi.fn(async () => archiveResponse());
+    const zipFetch = vi.fn<(input?: unknown) => Promise<Response>>(
+      async () => archiveResponse(),
+    );
     await expect(
       getPublicMenu({
         folderId: "",

@@ -22,9 +22,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       publishedFileId={
         process.env.GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID?.trim() || null
       }
-      publishedZipFileId={
-        process.env.GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID?.trim() || null
-      }
+      publishedFolderLink={process.env.DATA_DRIVE_LINK?.trim() || null}
     >
       <AdminShell>{children}</AdminShell>
     </AdminEditorProvider>

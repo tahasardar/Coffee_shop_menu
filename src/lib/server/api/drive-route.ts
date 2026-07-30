@@ -5,7 +5,7 @@ import { MockDriveAdapter } from "@/lib/drive/mock-adapter";
 import type { MenuDriveSetup } from "@/lib/drive/menu-storage";
 import {
   adminAccessErrorResponse,
-  requireGoogleDriveAccess,
+  requireGoogleDriveTokenProvider,
 } from "@/lib/auth/request-access";
 import {
   requestSecurityErrorResponse,
@@ -22,8 +22,8 @@ export async function getRequestDriveContext(request: Request) {
     return { adapter: localMockAdapter, service };
   }
 
-  const accessToken = await requireGoogleDriveAccess(request);
-  const adapter = getDriveAdapter(accessToken);
+  const tokenProvider = await requireGoogleDriveTokenProvider(request);
+  const adapter = getDriveAdapter(tokenProvider);
   const service = new MenuDriveService(adapter);
   return { adapter, service };
 }

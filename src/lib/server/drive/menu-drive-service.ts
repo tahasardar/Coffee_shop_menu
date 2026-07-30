@@ -1,8 +1,6 @@
 /** Server-only: never import this module from a Client Component. */
 
 import { createHash } from "node:crypto";
-import { lstat, readFile, realpath } from "node:fs/promises";
-import path from "node:path";
 
 import { DriveError } from "@/lib/drive/errors";
 import {
@@ -30,8 +28,10 @@ import {
   publicMenuSchema,
 } from "@/lib/menu/schemas";
 import type { DraftMenu, PublicMenu } from "@/lib/menu/types";
-import { publishedMenuFolderManifestSchema } from "@/lib/menu/published-folder";
-import { isSafeLocalImagePath } from "@/lib/security/urls";
+import {
+  publishedMenuFolderManifestSchema,
+  type PublishedMenuFolderManifest,
+} from "@/lib/menu/published-folder";
 
 const APP_KEY = "cafeDigitalMenu";
 const APP_VALUE = "v1";
@@ -104,6 +104,12 @@ type AssetFolderContext = {
   publishedAssetsFolderId: string;
 };
 
+/**
+ * The only part of a setup that permission bookkeeping needs. Keeping it narrow
+ * lets `setup()` reuse these helpers before a full setup record exists.
+ */
+type ManagedImageContext = Pick<MenuDriveSetup, "imageFolderIds">;
+
 type PublicAssetRecord = {
   file: DriveFileMetadata;
   path: string;
@@ -156,6 +162,52 @@ function safeImageName(name: string, mimeType: string): string {
       .replace(/\.(?:jpe?g|png|webp)$/i, "")
       .replace(/^[.\s-]+/, "") || "menu-image";
   return `${base}${extensionForMimeType(mimeType)}`;
+}
+
+/**
+ * Rewrites every Drive image reference in a public menu through `replacements`.
+ * Unmapped references are left alone so a menu that is already projected stays
+ * byte-identical on a repeat publish.
+ */
+function remapPublicMenuAssets(
+  menu: PublicMenu,
+  replacements: ReadonlyMap<string, string>,
+): PublicMenu {
+  const remap = <T extends string | null | undefined>(fileId: T): T =>
+    (fileId ? (replacements.get(fileId) ?? fileId) : fileId) as T;
+
+  return publicMenuSchema.parse({
+    ...menu,
+    business: {
+      ...menu.business,
+      logoFileId: remap(menu.business.logoFileId),
+      coverFileId: remap(menu.business.coverFileId),
+    },
+    categories: menu.categories.map((category) => ({
+      ...category,
+      imageFileId: remap(category.imageFileId),
+    })),
+    items: menu.items.map((item) => ({
+      ...item,
+      imageFileId: remap(item.imageFileId),
+      galleryFileIds: item.galleryFileIds.map(
+        (fileId) => replacements.get(fileId) ?? fileId,
+      ),
+    })),
+  });
+}
+
+/**
+ * Orders manifest entries with the same raw comparisons the manifest schema
+ * validates, so a manifest this service builds always parses back.
+ */
+function compareManifestEntries(
+  left: { path: string; fileId: string },
+  right: { path: string; fileId: string },
+): number {
+  if (left.path !== right.path) return left.path < right.path ? -1 : 1;
+  if (left.fileId === right.fileId) return 0;
+  return left.fileId < right.fileId ? -1 : 1;
 }
 
 export function detectImageMimeType(
@@ -504,7 +556,6 @@ export class MenuDriveService {
           categories: imageFolders.categories.id,
           items: imageFolders.items.id,
         },
-        publishedAssetsFolderId: publicAssets.id,
       },
     );
 
@@ -748,16 +799,21 @@ export class MenuDriveService {
   ): Promise<PublishDraftResult> {
     const { settingsFileId, ...settingsInput } = setup;
     const parsedSettings = menuDriveSettingsSchema.parse(settingsInput);
-    if (!parsedSettings.publishedMenuZipFileId) {
+    if (
+      !parsedSettings.publishedMenuFolderId ||
+      !parsedSettings.publishedAssetsFolderId ||
+      !parsedSettings.publishedManifestFileId
+    ) {
       throw new DriveError("configuration", {
         message:
-          "The stable published menu ZIP has not been configured yet.",
+          "The public menu folder has not been created yet. Open Settings and create the Drive workspace first.",
       });
     }
     const parsedSetup: MenuDriveSetup = {
       ...parsedSettings,
-      publishedMenuZipFileId:
-        parsedSettings.publishedMenuZipFileId,
+      publishedMenuFolderId: parsedSettings.publishedMenuFolderId,
+      publishedAssetsFolderId: parsedSettings.publishedAssetsFolderId,
+      publishedManifestFileId: parsedSettings.publishedManifestFileId,
       settingsFileId,
     };
     const graph = await this.validateSetupGraph(parsedSetup);
@@ -766,13 +822,10 @@ export class MenuDriveService {
       options.expectedDraftEtag,
       "draft",
     );
-    const expectedPublishedZipEtag =
-      options.expectedPublishedZipEtag ??
-      options.expectedPublishedEtag;
     this.assertExpectedEtag(
-      graph.publishedZip,
-      expectedPublishedZipEtag,
-      "published menu ZIP",
+      graph.published,
+      options.expectedPublishedEtag,
+      "published menu",
     );
 
     const draft = menuDraftSchema.parse(
@@ -780,114 +833,111 @@ export class MenuDriveService {
         (await this.drive.downloadJson(parsedSetup.draftMenuFileId)),
     );
     const now = options.now ?? new Date();
-    const previousArchive = await this.drive.downloadFile(
-      parsedSetup.publishedMenuZipFileId,
-    );
-    // The ZIP is canonical. A broken compatibility JSON is remembered and
-    // repaired after the ZIP commit instead of blocking an otherwise valid
-    // publication.
-    let previousJsonReadable = true;
-    try {
-      publicMenuSchema.parse(
-        await this.drive.downloadJson(parsedSetup.publishedMenuFileId),
-      );
-    } catch {
-      previousJsonReadable = false;
-    }
+
     let previous: PublicMenu;
     try {
-      previous = parsePublishedMenuArchive(previousArchive.bytes).menu;
+      previous = publicMenuSchema.parse(
+        await this.drive.downloadJson(parsedSetup.publishedMenuFileId),
+      );
     } catch (cause) {
       throw new DriveError("invalid_response", {
-        message: "The canonical published menu ZIP is invalid.",
+        message: "The published menu JSON is invalid.",
         cause,
       });
     }
-    this.assertExpectedEtag(
-      {
-        ...graph.publishedZip,
-        etag: previousArchive.etag ?? graph.publishedZip.etag,
-      },
-      expectedPublishedZipEtag,
-      "published menu ZIP",
-    );
 
     const nextRevision = Math.max(1, previous.revision + 1);
     const published = sanitizeMenuForPublic(draft, {
       revision: nextRevision,
       publishedAt: now,
     });
-    const nextImageIds = getPublishedImageFileIds(published);
-    const previousImageIds = getPublishedImageFileIds(previous);
+    const previousPublicAssetIds = getPublishedImageFileIds(previous);
     const updatedDraft = menuDraftSchema.parse({
       ...draft,
       revision: published.revision,
       publishedAt: published.publishedAt,
       updatedAt: now.toISOString(),
     });
-    const publishedZip = createPublishedMenuZip(published);
 
-    await Promise.all([
-      this.drive.setAnyoneReader(parsedSetup.publishedMenuFileId),
-      this.drive.setAnyoneReader(parsedSetup.publishedMenuZipFileId),
-    ]);
-    const { newlyGranted: newlyPublic } =
-      await this.grantAssetsPublic(nextImageIds, parsedSetup);
-    let publishedZipFile: DriveFileMetadata;
+    // Copy every referenced image into the public folder before the commit, so
+    // a failure here leaves the live menu untouched.
+    const projection = await this.projectPublicMenuAssets(published, {
+      imageFolderIds: parsedSetup.imageFolderIds,
+      publishedAssetsFolderId: parsedSetup.publishedAssetsFolderId,
+    });
+    const menuBytes = jsonBytes(projection.menu);
+
+    let publishedFile: DriveFileMetadata;
     try {
-      publishedZipFile = await this.drive.updateFile(
-        parsedSetup.publishedMenuZipFileId,
-        publishedZip,
-        DRIVE_ZIP_MIME_TYPE,
-        { expectedEtag: expectedPublishedZipEtag },
+      publishedFile = await this.drive.updateJsonFile(
+        parsedSetup.publishedMenuFileId,
+        projection.menu,
+        { expectedEtag: options.expectedPublishedEtag },
       );
     } catch (error) {
       await Promise.allSettled(
-        newlyPublic.map(({ fileId, permissionId }) =>
-          this.drive.deletePermission(fileId, permissionId),
+        projection.createdFileIds.map((fileId) =>
+          this.drive.trashFile(fileId),
         ),
       );
       throw error;
     }
 
-    // The stable public ZIP write above is the canonical commit point.
+    // The published-menu.json write above is the canonical commit point.
     // Everything below is recoverable maintenance and must not report that
     // publish failed.
     const warnings: PublishDraftWarning[] = [];
-    let publishedFile = graph.published;
-    let publishedJsonSynchronized = false;
+
+    let manifestFile: DriveFileMetadata | undefined;
+    let manifestSynchronized = false;
     try {
-      if (!graph.published.etag) {
-        throw new DriveError("invalid_response", {
-          message:
-            "Google Drive did not return a JSON backup version identifier.",
-        });
-      }
-      publishedFile = await this.drive.updateJsonFile(
-        parsedSetup.publishedMenuFileId,
-        published,
-        { expectedEtag: graph.published.etag },
+      manifestFile = await this.drive.updateJsonFile(
+        parsedSetup.publishedManifestFileId,
+        this.buildPublicFolderManifest(
+          projection.menu,
+          menuBytes,
+          publishedFile,
+          projection.assets,
+        ),
+        { expectedEtag: graph.manifest.etag },
       );
-      publishedJsonSynchronized = true;
+      manifestSynchronized = true;
     } catch {
       warnings.push({
-        code: "PUBLISHED_JSON_SYNC_PENDING",
+        code: "MANIFEST_SYNC_PENDING",
         message:
-          previousJsonReadable
-            ? "The menu ZIP is live, but the compatibility JSON backup still needs synchronization."
-            : "The menu ZIP is live, but the invalid compatibility JSON backup could not be repaired.",
+          "The menu is live, but its integrity manifest still needs synchronization.",
+      });
+    }
+
+    // Public copies the new revision no longer references are retired; the
+    // private originals they were copied from go back to being private.
+    const retainedAssetIds = new Set(
+      projection.assets.map((asset) => asset.file.id),
+    );
+    const trashQueue = new Set([
+      ...parsedSetup.pendingTrashFileIds,
+      ...[...previousPublicAssetIds].filter(
+        (fileId) => !retainedAssetIds.has(fileId),
+      ),
+    ]);
+    const unresolvedTrash = await this.trashManagedFiles(trashQueue, {
+      publicAssetsFolderId: parsedSetup.publishedAssetsFolderId,
+    });
+    if (unresolvedTrash.length > 0) {
+      warnings.push({
+        code: "PUBLIC_ASSET_RETIREMENT_PENDING",
+        message:
+          "The menu is live, but some retired public image copies still need removal.",
       });
     }
 
     const cleanupQueue = new Set([
       ...parsedSetup.pendingAssetCleanupFileIds,
-      ...previousImageIds,
+      ...projection.privateSourceFileIds,
     ]);
-    const cleanupCandidates = [...cleanupQueue].filter(
-      (fileId) => !nextImageIds.has(fileId),
-    );
     const unresolvedCleanup = await this.makeAssetsPrivate(
-      cleanupCandidates,
+      cleanupQueue,
       parsedSetup,
     );
     if (unresolvedCleanup.length > 0) {
@@ -897,12 +947,16 @@ export class MenuDriveService {
           "The menu is live, but some retired image permissions still need cleanup.",
       });
     }
+
     try {
       await this.persistAssetCleanupQueue(
         parsedSetup,
-        cleanupQueue,
-        unresolvedCleanup,
-        !publishedJsonSynchronized,
+        {
+          reconciledFileIds: cleanupQueue,
+          unresolvedFileIds: unresolvedCleanup,
+          pendingTrashFileIds: unresolvedTrash,
+          pendingManifestSync: !manifestSynchronized,
+        },
         now,
       );
     } catch {
@@ -929,14 +983,15 @@ export class MenuDriveService {
     }
 
     return {
-      menu: published,
+      menu: projection.menu,
       publishedFile,
-      publishedZipFile,
-      publishedJsonSynchronized,
+      manifestFile,
+      manifestSynchronized,
       draftFile,
       draftSynchronized: Boolean(draftFile),
       warnings,
       pendingAssetCleanupFileIds: unresolvedCleanup,
+      pendingTrashFileIds: unresolvedTrash,
     };
   }
 
@@ -1003,7 +1058,7 @@ export class MenuDriveService {
 
   private async grantAssetsPublic(
     fileIds: Iterable<string>,
-    setup?: MenuDriveSetup,
+    setup?: ManagedImageContext,
   ): Promise<{
     permissions: DrivePermission[];
     newlyGranted: Array<{
@@ -1052,7 +1107,7 @@ export class MenuDriveService {
 
   async makeAssetsPrivate(
     fileIds: Iterable<string>,
-    setup?: MenuDriveSetup,
+    setup?: ManagedImageContext,
   ): Promise<string[]> {
     const unresolved: string[] = [];
     for (const fileId of new Set(fileIds)) {
@@ -1098,20 +1153,17 @@ export class MenuDriveService {
     setup: MenuDriveSetup,
     fileId: string,
   ): Promise<DriveFileMetadata> {
-    const { settingsFileId, ...settingsInput } = setup;
+    const { settingsFileId: _settingsFileId, ...settingsInput } = setup;
+    void _settingsFileId;
     const parsed = menuDriveSettingsSchema.parse(settingsInput);
     return this.requireManagedImage(
-      {
-        ...parsed,
-        publishedMenuZipFileId: setup.publishedMenuZipFileId,
-        settingsFileId,
-      },
+      { imageFolderIds: parsed.imageFolderIds },
       fileId,
     );
   }
 
   private async requireManagedImage(
-    setup: MenuDriveSetup,
+    setup: ManagedImageContext,
     fileId: string,
   ): Promise<DriveFileMetadata> {
     const file = await this.requireManagedFile(fileId, "image");
@@ -1164,16 +1216,288 @@ export class MenuDriveService {
     }
   }
 
+  /**
+   * Optimistic-concurrency guard for callers that hold a Drive `version`
+   * instead of an ETag. Unlike {@link assertExpectedEtag} the expected token is
+   * already known to be present, so only drift is reported.
+   */
+  private assertExpectedVersion(
+    file: DriveFileMetadata,
+    expectedVersion: string,
+    label: string,
+  ): void {
+    const currentVersion = driveVersionToken(file);
+    if (!currentVersion) {
+      throw new DriveError("invalid_response", {
+        message: `Google Drive did not return a version identifier for the ${label}.`,
+      });
+    }
+    if (currentVersion !== expectedVersion) {
+      throw new DriveError("conflict", {
+        status: 412,
+        message: `The ${label} changed since it was loaded.`,
+      });
+    }
+  }
+
+  /**
+   * Fails closed: the private app folder must never keep an "anyone" grant, so
+   * a permission that cannot be removed aborts the caller.
+   */
+  private async removeAnyonePermissions(fileId: string): Promise<void> {
+    const permissions = await this.drive.listPermissions(fileId);
+    await Promise.all(
+      permissions
+        .filter((permission) => permission.type === "anyone")
+        .map((permission) =>
+          this.drive.deletePermission(fileId, permission.id),
+        ),
+    );
+  }
+
+  /**
+   * Best-effort removal of specific grants. Used for legacy per-file sharing
+   * that the public folder now supersedes; a failure is retried by the next
+   * setup rather than failing an otherwise healthy request.
+   */
+  private async deletePermissionIds(
+    fileId: string,
+    permissionIds: Iterable<string>,
+  ): Promise<void> {
+    await Promise.allSettled(
+      [...new Set(permissionIds)].map((permissionId) =>
+        this.drive.deletePermission(fileId, permissionId),
+      ),
+    );
+  }
+
+  /**
+   * Trashes retired public asset copies (and the superseded legacy ZIP).
+   * Returns the IDs that still need another attempt; anything that is not a
+   * managed, retirable file is dropped so the queue cannot grow forever.
+   */
+  private async trashManagedFiles(
+    fileIds: Iterable<string>,
+    options: {
+      publicAssetsFolderId: string;
+      allowLegacyZip?: boolean;
+    },
+  ): Promise<string[]> {
+    const unresolved: string[] = [];
+
+    for (const fileId of new Set(fileIds)) {
+      let file: DriveFileMetadata;
+      try {
+        file = await this.drive.getFile(fileId);
+      } catch (error) {
+        if (error instanceof DriveError && error.code === "not_found") {
+          continue;
+        }
+        unresolved.push(fileId);
+        continue;
+      }
+
+      if (file.trashed === true) continue;
+
+      const role = file.appProperties.role;
+      const retirable =
+        isManaged(file) &&
+        ((role === "public-asset" &&
+          file.parents.includes(options.publicAssetsFolderId)) ||
+          (options.allowLegacyZip === true && role === "published-zip"));
+      if (!retirable) continue;
+
+      try {
+        await this.drive.trashFile(fileId);
+      } catch {
+        unresolved.push(fileId);
+      }
+    }
+
+    return unresolved.sort();
+  }
+
+  /**
+   * Describes the public folder for readers that only have an API key: the
+   * menu JSON first, then every asset it references, each pinned by size and
+   * SHA-256 so a reader can detect a partially replicated publish.
+   */
+  private buildPublicFolderManifest(
+    menu: PublicMenu,
+    menuBytes: Uint8Array,
+    publishedFile: DriveFileMetadata,
+    assets: readonly PublicAssetRecord[],
+  ): PublishedMenuFolderManifest {
+    const menuSha256 = sha256(menuBytes);
+    const assetEntries = assets
+      .map((asset) => ({
+        path: asset.path,
+        fileId: asset.file.id,
+        ...(asset.file.resourceKey
+          ? { resourceKey: asset.file.resourceKey }
+          : {}),
+        mimeType: asset.mimeType,
+        size: asset.size,
+        sha256: asset.sha256,
+      }))
+      .sort(compareManifestEntries);
+
+    return publishedMenuFolderManifestSchema.parse({
+      schemaVersion: 1,
+      format: "cafe-digital-menu-folder-publish",
+      revision: menu.revision,
+      publishedAt: menu.publishedAt,
+      menuPath: "published-menu.json",
+      menuSha256,
+      files: [
+        {
+          path: "published-menu.json",
+          fileId: publishedFile.id,
+          ...(publishedFile.resourceKey
+            ? { resourceKey: publishedFile.resourceKey }
+            : {}),
+          mimeType: DRIVE_JSON_MIME_TYPE,
+          size: menuBytes.byteLength,
+          sha256: menuSha256,
+        },
+        ...assetEntries,
+      ],
+    });
+  }
+
+  /**
+   * Copies every image the public menu references out of the private image
+   * folders and into the public assets folder, then rewrites the menu to point
+   * at those copies.
+   *
+   * Copies are content addressed by SHA-256, which makes a republish idempotent
+   * (an unchanged image resolves to the existing copy instead of uploading a
+   * duplicate) and keeps the private originals private — only the copies live
+   * under the anyone-readable folder.
+   */
+  private async projectPublicMenuAssets(
+    menu: PublicMenu,
+    context: AssetFolderContext,
+  ): Promise<PublicMenuProjection> {
+    const parsedMenu = publicMenuSchema.parse(menu);
+    const referencedFileIds = [...getPublishedImageFileIds(parsedMenu)];
+    if (referencedFileIds.length > MAX_PUBLIC_ASSET_COUNT) {
+      throw new DriveError("quota_exceeded", {
+        message: "The published menu references too many images.",
+      });
+    }
+
+    const privateFolderIds = new Set(Object.values(context.imageFolderIds));
+    const assetsByPublicId = new Map<string, PublicAssetRecord>();
+    const replacements = new Map<string, string>();
+    const privateSourceFileIds = new Set<string>();
+    const createdFileIds: string[] = [];
+    let totalBytes = 0;
+
+    try {
+      for (const fileId of referencedFileIds) {
+        const file = await this.requireManagedFile(fileId);
+        const isPublicCopy =
+          file.appProperties.role === "public-asset" &&
+          file.parents.includes(context.publishedAssetsFolderId);
+        const isPrivateOriginal =
+          file.appProperties.role === "image" &&
+          file.parents.some((parentId) => privateFolderIds.has(parentId));
+
+        if (!isPublicCopy && !isPrivateOriginal) {
+          throw new DriveError("forbidden", {
+            message:
+              "The published menu references an image outside this menu's managed folders.",
+          });
+        }
+
+        const download = await this.drive.downloadFile(fileId);
+        const mimeType = detectImageMimeType(download.bytes);
+        if (!mimeType || !IMAGE_MIME_TYPES.has(file.mimeType)) {
+          throw new DriveError("unsupported_media", {
+            message: "A referenced menu image is not a supported image.",
+          });
+        }
+
+        const digest = sha256(download.bytes);
+        const size = download.bytes.byteLength;
+
+        let publicFile: DriveFileMetadata;
+        if (isPublicCopy) {
+          publicFile = file;
+        } else {
+          privateSourceFileIds.add(fileId);
+          const name = `${digest}${extensionForMimeType(mimeType)}`;
+          const existing = await this.drive.findChild({
+            parentId: context.publishedAssetsFolderId,
+            name,
+            mimeType,
+            appProperties: roleProperties("public-asset"),
+          });
+          if (existing && isManaged(existing, "public-asset")) {
+            publicFile = existing;
+          } else {
+            publicFile = await this.drive.uploadFile({
+              name,
+              parentId: context.publishedAssetsFolderId,
+              mimeType,
+              bytes: download.bytes,
+              appProperties: roleProperties("public-asset"),
+            });
+            createdFileIds.push(publicFile.id);
+          }
+        }
+
+        replacements.set(fileId, publicFile.id);
+        if (!assetsByPublicId.has(publicFile.id)) {
+          totalBytes += size;
+          if (totalBytes > MAX_PUBLIC_ASSET_TOTAL_BYTES) {
+            throw new DriveError("quota_exceeded", {
+              message: "The published menu images exceed the size budget.",
+            });
+          }
+          assetsByPublicId.set(publicFile.id, {
+            file: publicFile,
+            path: `assets/${publicFile.name}`,
+            mimeType,
+            size,
+            sha256: digest,
+          });
+        }
+      }
+    } catch (error) {
+      await Promise.allSettled(
+        createdFileIds.map((createdId) => this.drive.trashFile(createdId)),
+      );
+      throw error;
+    }
+
+    return {
+      menu: remapPublicMenuAssets(parsedMenu, replacements),
+      assets: [...assetsByPublicId.values()],
+      createdFileIds,
+      privateSourceFileIds: [...privateSourceFileIds],
+    };
+  }
+
   private async persistAssetCleanupQueue(
     setup: MenuDriveSetup,
-    reconciledFileIds: Iterable<string>,
-    unresolvedFileIds: Iterable<string>,
-    pendingPublishedJsonSync: boolean,
+    state: {
+      reconciledFileIds: Iterable<string>;
+      unresolvedFileIds: Iterable<string>;
+      pendingTrashFileIds: Iterable<string>;
+      pendingManifestSync: boolean;
+    },
     now: Date,
   ): Promise<void> {
-    const reconciled = new Set(reconciledFileIds);
-    const unresolved = new Set(unresolvedFileIds);
+    const reconciled = new Set(state.reconciledFileIds);
+    const unresolved = new Set(state.unresolvedFileIds);
+    const pendingTrashFileIds = [...new Set(state.pendingTrashFileIds)].sort();
     let lastConflict: unknown;
+
+    const sameIds = (left: readonly string[], right: readonly string[]) =>
+      left.length === right.length &&
+      left.every((fileId, index) => fileId === right[index]);
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const metadata = await this.requireManagedFile(
@@ -1194,15 +1518,15 @@ export class MenuDriveService {
       for (const fileId of unresolved) next.add(fileId);
       const pendingAssetCleanupFileIds = [...next].sort();
       const unchanged =
-        pendingAssetCleanupFileIds.length ===
-          current.pendingAssetCleanupFileIds.length &&
-        pendingAssetCleanupFileIds.every(
-          (fileId, index) =>
-            fileId ===
-            [...current.pendingAssetCleanupFileIds].sort()[index],
+        sameIds(
+          pendingAssetCleanupFileIds,
+          [...current.pendingAssetCleanupFileIds].sort(),
         ) &&
-        pendingPublishedJsonSync ===
-          current.pendingPublishedJsonSync;
+        sameIds(
+          pendingTrashFileIds,
+          [...current.pendingTrashFileIds].sort(),
+        ) &&
+        state.pendingManifestSync === current.pendingManifestSync;
       if (unchanged) return;
 
       try {
@@ -1211,7 +1535,8 @@ export class MenuDriveService {
           {
             ...current,
             pendingAssetCleanupFileIds,
-            pendingPublishedJsonSync,
+            pendingTrashFileIds,
+            pendingManifestSync: state.pendingManifestSync,
             updatedAt: now.toISOString(),
           },
           { expectedEtag: metadata.etag },
@@ -1242,14 +1567,16 @@ export class MenuDriveService {
   ): Promise<{
     draft: DriveFileMetadata;
     published: DriveFileMetadata;
-    publishedZip: DriveFileMetadata;
+    manifest: DriveFileMetadata;
   }> {
     const [
       root,
       settings,
       draft,
+      publicRoot,
+      publicAssets,
       published,
-      publishedZip,
+      manifest,
       imageRoot,
       logo,
       cover,
@@ -1261,10 +1588,18 @@ export class MenuDriveService {
         ? Promise.resolve(settingsFile)
         : this.requireManagedFile(setup.settingsFileId, "settings"),
       this.requireManagedFile(setup.draftMenuFileId, "draft"),
+      this.requireManagedFile(
+        setup.publishedMenuFolderId,
+        "public-root",
+      ),
+      this.requireManagedFile(
+        setup.publishedAssetsFolderId,
+        "public-assets",
+      ),
       this.requireManagedFile(setup.publishedMenuFileId, "published"),
       this.requireManagedFile(
-        setup.publishedMenuZipFileId,
-        "published-zip",
+        setup.publishedManifestFileId,
+        "public-manifest",
       ),
       this.requireManagedFile(setup.imageRootFolderId, "images-root"),
       this.requireManagedFile(setup.imageFolderIds.logo, "images-logo"),
@@ -1284,8 +1619,10 @@ export class MenuDriveService {
       root.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       settings.mimeType === DRIVE_JSON_MIME_TYPE &&
       draft.mimeType === DRIVE_JSON_MIME_TYPE &&
+      publicRoot.mimeType === DRIVE_FOLDER_MIME_TYPE &&
+      publicAssets.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       published.mimeType === DRIVE_JSON_MIME_TYPE &&
-      publishedZip.mimeType === DRIVE_ZIP_MIME_TYPE &&
+      manifest.mimeType === DRIVE_JSON_MIME_TYPE &&
       imageRoot.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       logo.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       cover.mimeType === DRIVE_FOLDER_MIME_TYPE &&
@@ -1293,8 +1630,10 @@ export class MenuDriveService {
       items.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       hasParent(settings, root) &&
       hasParent(draft, root) &&
-      hasParent(published, root) &&
-      hasParent(publishedZip, root) &&
+      hasParent(publicRoot, root) &&
+      hasParent(publicAssets, publicRoot) &&
+      hasParent(published, publicRoot) &&
+      hasParent(manifest, publicRoot) &&
       hasParent(imageRoot, root) &&
       hasParent(logo, imageRoot) &&
       hasParent(cover, imageRoot) &&
@@ -1305,7 +1644,7 @@ export class MenuDriveService {
         message: "The Google Drive menu folder structure is invalid.",
       });
     }
-    return { draft, published, publishedZip };
+    return { draft, published, manifest };
   }
 }
 

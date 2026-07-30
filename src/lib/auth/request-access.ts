@@ -10,6 +10,7 @@ import {
   createSignedAuthTokenUpdate,
   type SignedAuthTokenUpdate,
 } from "@/lib/auth/token-update";
+import type { GoogleTokenProvider } from "@/lib/drive/types";
 
 export type AdminAccessErrorCode =
   | "UNAUTHENTICATED"
@@ -152,12 +153,22 @@ export async function requireAdminSession() {
   return session;
 }
 
-export async function requireGoogleDriveAccess(
+/**
+ * Resolves the caller's Drive credentials as a provider rather than a bare
+ * string.
+ *
+ * The stored expiry is only a hint: Google also rejects tokens that were
+ * revoked, or that were reissued after a consent change, well before that
+ * timestamp passes. The Drive adapter answers a 401 by asking for a token again
+ * with `forceRefresh`, which lets a still-valid refresh token repair the session
+ * mid-request instead of surfacing to the owner as "reconnect Drive".
+ */
+export async function requireGoogleDriveTokenProvider(
   request: Request,
-): Promise<string> {
-  let token = await readEncryptedAuthToken(request);
+): Promise<GoogleTokenProvider> {
+  const initialToken = await readEncryptedAuthToken(request);
 
-  if (!token) {
+  if (!initialToken) {
     throw new AdminAccessError(
       "UNAUTHENTICATED",
       "Your secure session could not be read. Please sign in again.",
@@ -165,25 +176,42 @@ export async function requireGoogleDriveAccess(
     );
   }
 
-  assertAuthorizedGoogleToken(token);
+  assertAuthorizedGoogleToken(initialToken);
 
-  if (!hasUsableAccessToken(token)) {
+  let token = initialToken;
+
+  async function refreshAndPersist(): Promise<string> {
     const currentToken = token;
-    token = await refreshOnce(currentToken);
-    if (token.accessToken && !token.authError) {
-      await persistRefreshedToken(currentToken, token);
+    const refreshedToken = await refreshOnce(currentToken);
+
+    if (!refreshedToken.accessToken || refreshedToken.authError) {
+      throw new AdminAccessError(
+        "DRIVE_RECONNECT_REQUIRED",
+        "Google Drive access needs to be reconnected.",
+        401,
+      );
     }
+
+    token = refreshedToken;
+    await persistRefreshedToken(currentToken, refreshedToken);
+    return String(refreshedToken.accessToken);
   }
 
-  if (!token.accessToken || token.authError) {
-    throw new AdminAccessError(
-      "DRIVE_RECONNECT_REQUIRED",
-      "Google Drive access needs to be reconnected.",
-      401,
-    );
-  }
+  return {
+    async getAccessToken({ forceRefresh = false } = {}) {
+      if (!forceRefresh && hasUsableAccessToken(token)) {
+        return String(token.accessToken);
+      }
+      return refreshAndPersist();
+    },
+  };
+}
 
-  return String(token.accessToken);
+export async function requireGoogleDriveAccess(
+  request: Request,
+): Promise<string> {
+  const tokenProvider = await requireGoogleDriveTokenProvider(request);
+  return tokenProvider.getAccessToken();
 }
 
 export function adminAccessErrorResponse(error: unknown): Response | null {
