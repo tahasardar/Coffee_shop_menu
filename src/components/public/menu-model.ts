@@ -1,4 +1,18 @@
-export type MenuLocale = "en" | "ar" | "ku";
+export type MenuLocale = "en" | "ar" | "kmr";
+
+/** Kurdish was stored as "ku" before the app settled on the Badini tag. */
+export const LEGACY_LOCALE_ALIASES: Record<string, MenuLocale> = { ku: "kmr" };
+
+export const MENU_LOCALES: MenuLocale[] = ["kmr", "ar", "en"];
+
+export function normalizeLocale(value: unknown): MenuLocale | null {
+  if (typeof value !== "string") return null;
+  const lower = value.toLowerCase();
+  const aliased = LEGACY_LOCALE_ALIASES[lower] ?? lower;
+  return (MENU_LOCALES as string[]).includes(aliased)
+    ? (aliased as MenuLocale)
+    : null;
+}
 
 export type LocalizedValue = string | Record<string, string>;
 
@@ -74,6 +88,8 @@ export type MenuBusinessView = {
     website?: string;
     instagram?: string;
     facebook?: string;
+    snapchat?: string;
+    tiktok?: string;
     maps?: string;
   };
   openingHours: OpeningDay[];
@@ -351,6 +367,8 @@ export function normalizePublicMenu(input: unknown): PublicMenuView {
         website: stringValue(contacts.website) || undefined,
         instagram: stringValue(contacts.instagram) || undefined,
         facebook: stringValue(contacts.facebook) || undefined,
+        snapchat: stringValue(contacts.snapchat) || undefined,
+        tiktok: stringValue(contacts.tiktok) || undefined,
         maps:
           stringValue(contacts.maps ?? contacts.googleMaps) ||
           stringValue(
@@ -365,7 +383,7 @@ export function normalizePublicMenu(input: unknown): PublicMenuView {
       languages:
         languages.length > 0
           ? Array.from(new Set([defaultLanguage, ...languages]))
-          : ["en", "ar", "ku"],
+          : [...MENU_LOCALES],
       primaryColor: stringValue(theme.primaryColor, "#6f4e37"),
       accentColor: stringValue(theme.accentColor, "#cf9d5b"),
     },
@@ -377,14 +395,18 @@ export function normalizePublicMenu(input: unknown): PublicMenuView {
 export function resolveText(
   value: LocalizedValue | undefined,
   locale: string,
-  fallbackLocale = "en",
+  fallbackLocale = "kmr",
 ): string {
   if (!value) return "";
   if (typeof value === "string") return value;
+  // Legacy records may still key Kurdish as "ku", so both spellings are tried
+  // before falling through to the menu's own default language.
+  const alias = locale === "kmr" ? "ku" : undefined;
   return (
     value[locale] ||
+    (alias ? value[alias] : "") ||
     value[fallbackLocale] ||
-    value.en ||
+    (fallbackLocale === "kmr" ? value.ku : "") ||
     Object.values(value).find(Boolean) ||
     ""
   );
@@ -398,7 +420,7 @@ export function formatMenuPrice(
   const divisor = 10 ** currency.decimalDigits;
   const displayAmount = amount / divisor;
   const localeCode =
-    locale === "ar" ? "ar-IQ" : locale === "ku" ? "ckb-IQ" : "en-IQ";
+    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-IQ";
   const number = new Intl.NumberFormat(localeCode, {
     minimumFractionDigits: currency.decimalDigits,
     maximumFractionDigits: currency.decimalDigits,
@@ -414,7 +436,7 @@ export function clockLabel(time: string, locale: string): string {
   const [hour, minute] = time.split(":").map(Number);
   const date = new Date(2020, 0, 1, hour === 24 ? 0 : hour, minute);
   return new Intl.DateTimeFormat(
-    locale === "ar" ? "ar-IQ" : locale === "ku" ? "ckb-IQ" : "en-US",
+    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-US",
     { hour: "numeric", minute: minute ? "2-digit" : undefined },
   ).format(date);
 }

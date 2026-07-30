@@ -220,6 +220,8 @@ export const draftContactsSchema = z
     website: draftLinkSchema,
     instagram: draftLinkSchema,
     facebook: draftLinkSchema,
+    snapchat: draftLinkSchema,
+    tiktok: draftLinkSchema,
   })
   .strict()
   .default({});
@@ -232,6 +234,8 @@ export const publicContactsSchema = z
     website: publicLinkSchema,
     instagram: publicLinkSchema,
     facebook: publicLinkSchema,
+    snapchat: publicLinkSchema,
+    tiktok: publicLinkSchema,
   })
   .strict()
   .default({});

@@ -1,4 +1,12 @@
 .public-menu {
+  /*
+    Declaring the root a size container lets the layout respond to the width of
+    whatever box it is placed in, not the browser viewport. On the live site
+    that box is the viewport, so nothing changes; inside the admin preview it is
+    the device frame, which is what makes the phone and tablet previews honest.
+  */
+  container-type: inline-size;
+  container-name: publicmenu;
   --pm-primary: #6f4e37;
   --pm-accent: #cf9d5b;
   --pm-ink: #29221c;
@@ -179,8 +187,10 @@
 }
 
 .pm-language {
+  position: relative;
   justify-self: end;
   display: flex;
+  cursor: pointer;
   align-items: center;
   gap: 5px;
   min-height: 38px;
@@ -195,18 +205,28 @@
   background: rgba(255, 255, 255, 0.45);
 }
 
-.pm-language select {
-  max-width: 78px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  appearance: none;
-  background: transparent;
-  color: inherit;
+.pm-language__current {
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.pm-language__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  appearance: none;
   cursor: pointer;
+}
+
+.pm-language:has(.pm-language__select:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .pm-language option {
@@ -1777,7 +1797,7 @@
   border-radius: 20px;
 }
 
-@media (max-width: 1040px) {
+@container publicmenu (max-width: 1040px) {
   .pm-visit-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1796,7 +1816,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@container publicmenu (max-width: 760px) {
   .pm-header {
     grid-template-columns: 1fr auto;
     min-height: 72px;
@@ -2131,7 +2151,7 @@
   }
 }
 
-@media (max-width: 420px) {
+@container publicmenu (max-width: 420px) {
   .pm-brand-name {
     max-width: 118px;
   }
@@ -2183,4 +2203,198 @@
   .pm-visit-intro > p {
     color: currentColor;
   }
+}
+
+
+/*
+  Arabic-script typography, applied only when the menu is rendered RTL so the
+  Latin layout keeps its tight display setting.
+
+  Two problems the Latin values create for Arabic and Badini:
+
+  1. Line height. Display text is set as low as 0.88, which works for Latin
+     capitals but not for a script whose glyphs carry marks both above the
+     baseline (ێ ۆ) and below it (ڕ ژ). At 0.88 those marks collide with the
+     line above.
+
+  2. Synthetic italics. Arabic script has no italic tradition and Rabar ships no
+     oblique face, so `font-style: italic` makes the browser slant the upright
+     glyphs mechanically — which is what makes the text look sheared rather
+     than styled.
+*/
+[dir="rtl"] .pm-hero h1 {
+  line-height: 1.25;
+}
+
+[dir="rtl"] .pm-visit-intro h2,
+[dir="rtl"] .pm-category-heading h2,
+[dir="rtl"] .pm-dialog h2 {
+  line-height: 1.3;
+}
+
+[dir="rtl"] .pm-feature-name {
+  line-height: 1.35;
+}
+
+[dir="rtl"] .pm-hero-description,
+[dir="rtl"] .pm-category-count {
+  font-style: normal;
+}
+
+/*
+  Arabic-script descenders also sit lower than Latin ones, so headings need a
+  little breathing room before the next block.
+*/
+[dir="rtl"] .pm-hero h1,
+[dir="rtl"] .pm-visit-intro h2,
+[dir="rtl"] .pm-category-heading h2 {
+  padding-block-end: 0.08em;
+}
+
+
+/*
+  Phone numbers, emails and URLs are LTR sequences even inside an RTL page. A
+  leading "+" is treated as neutral by the bidi algorithm, so in an RTL
+  paragraph it gets pushed to the far end — "+9647502315086" renders as
+  "9647502315086+". Isolating each value keeps it intact without affecting the
+  surrounding layout.
+*/
+.pm-contact-links a > span {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+
+
+/*
+  Display sizing for Arabic script.
+
+  Kurdish and Arabic set visually larger than Latin at the same pixel size —
+  the glyphs fill more of the em box and the words are longer — so headings
+  tuned for English overflow and dominate the layout. These are scaled to about
+  two thirds of the Latin values, and the viewport-relative middle term is
+  reduced too so they keep shrinking properly on small screens.
+
+  Declared after every base rule so the later duplicate of `.pm-visit-intro h2`
+  is overridden as well.
+*/
+[dir="rtl"] .pm-hero h1 {
+  font-size: clamp(34px, 5.2vw, 68px);
+}
+
+[dir="rtl"] .pm-hero-description {
+  font-size: clamp(15px, 1.5vw, 19px);
+}
+
+[dir="rtl"] .pm-visit-intro h2 {
+  font-size: clamp(28px, 3.6vw, 46px);
+}
+
+[dir="rtl"] .pm-featured-heading h2 {
+  font-size: clamp(26px, 3.2vw, 40px);
+}
+
+[dir="rtl"] .pm-feature-name {
+  font-size: clamp(22px, 2.4vw, 32px);
+}
+
+[dir="rtl"] .pm-category-heading h2 {
+  font-size: clamp(24px, 2.6vw, 34px);
+}
+
+[dir="rtl"] .pm-dialog h2 {
+  font-size: clamp(26px, 3vw, 38px);
+}
+
+/* Rabar has no oblique face, so any italic here is a mechanical skew. */
+[dir="rtl"] .pm-skeleton-card {
+  font-style: normal;
+}
+
+
+/*
+  Social links use the same card as phone/email rather than a row of bare
+  circles, so every way to reach the cafe reads as one list. The separate rule
+  only adds the gap above the group.
+*/
+.pm-contact-links--social {
+  margin-top: 10px;
+}
+
+.pm-contact-links--social a > svg:first-child {
+  flex: 0 0 auto;
+}
+
+
+/*
+  The menu section heading was missed by the earlier pass: it shares a rule with
+  the featured and visit headings but has its own selector, so overriding those
+  three left this one at the Latin size.
+*/
+[dir="rtl"] .pm-section-heading h2 {
+  font-size: clamp(26px, 3.4vw, 42px);
+  line-height: 1.3;
+}
+
+/*
+  `<em>` is italic by browser default rather than by any rule here, which is why
+  the emphasis in this heading stayed slanted after the earlier italic fixes.
+  Arabic script has no italic form, so the emphasis is carried by colour — set
+  just below — and the mechanical slant is removed.
+*/
+[dir="rtl"] .public-menu em {
+  font-style: normal;
+}
+
+
+/*
+  Menu content is written by the owner in whichever language they chose, so it
+  must not inherit the interface direction — an English description inside an
+  RTL menu otherwise renders its full stop at the wrong end
+  (".dusting of cocoa"). Same treatment already applied in the admin.
+*/
+.pm-dialog h2,
+.pm-dialog-description,
+.pm-option-name,
+.pm-addon-name,
+.pm-detail-value,
+.pm-item-name,
+.pm-item-description,
+.pm-feature-name,
+.pm-feature-description {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+/*
+  The close button is pinned to the inline-end corner of the panel, which in RTL
+  is the same corner the price column occupies. Reserving the button's width
+  keeps the two from overlapping without moving either one.
+*/
+.pm-dialog-heading {
+  padding-inline-end: 52px;
+}
+
+/*
+  Between the stacked phone layout and full width the two columns get too narrow
+  for a 53px heading, so the display type is stepped down before the panel
+  stacks.
+*/
+@container publicmenu (max-width: 1000px) {
+  .pm-dialog {
+    width: min(940px, calc(100vw - 20px));
+  }
+
+  .pm-dialog h2 {
+    font-size: clamp(28px, 3.4vw, 40px);
+  }
+
+  .pm-dialog-content {
+    padding: 26px 22px 32px;
+  }
+}
+
+[dir="rtl"] .pm-dialog h2 {
+  font-size: clamp(24px, 2.8vw, 36px);
+  line-height: 1.3;
 }

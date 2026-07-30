@@ -89,7 +89,7 @@ export const mockMenu = publicMenuSchema.parse({
       },
     ],
     defaultLanguage: "en",
-    languages: ["en", "ar", "ku"],
+    languages: ["en", "kmr", "ar"],
   },
   categories: [
     {

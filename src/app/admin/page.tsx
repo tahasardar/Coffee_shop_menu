@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { intlLocale, useLocale } from "@/lib/i18n/context";
 import {
   Badge,
   Button,
@@ -58,9 +59,20 @@ export default function AdminOverviewPage() {
     publishedRevision,
     lastPublishedAt,
   } = useAdminEditor();
-  const locale = draft.business.defaultLanguage;
+  const { t, locale: uiLocale } = useLocale();
+  // Content follows the interface language, so the field you see is the
+  // translation you are editing.
+  const locale = uiLocale;
+  const dateFormat = new Intl.DateTimeFormat(intlLocale(uiLocale), {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
   const businessName =
-    draft.business.name[locale] || Object.values(draft.business.name)[0] || "Your café";
+    draft.business.name[locale] ||
+    Object.values(draft.business.name)[0] ||
+    t("overview", "fallbackName");
   const visibleCategories = draft.categories.filter(
     (category) => category.isVisible,
   ).length;
@@ -80,18 +92,18 @@ export default function AdminOverviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Workspace"
-        title={`Good to see you, ${businessName}`}
-        description="Your menu is in good shape. Review what has changed, keep availability current, and publish when you are ready."
+        eyebrow={t("overview", "eyebrow")}
+        title={t("overview", "greeting", { name: businessName })}
+        description={t("overview", "description")}
         actions={
           <>
             <Button variant="secondary" onClick={() => window.open("/admin/preview", "_self")}>
               <Sparkles size={16} />
-              Preview draft
+              {t("overview", "previewDraft")}
             </Button>
             <Button onClick={() => window.open("/admin/publish", "_self")}>
               <Send size={16} />
-              Publish menu
+              {t("overview", "publishMenu")}
             </Button>
           </>
         }
@@ -99,37 +111,41 @@ export default function AdminOverviewPage() {
 
       <div className="admin-stats">
         <StatCard
-          label="Categories"
+          label={t("overview", "categories")}
           value={draft.categories.length}
-          detail={`${visibleCategories} visible on your menu`}
+          detail={t("overview", "categoriesDetail", {
+            count: visibleCategories,
+          })}
           icon={<Layers3 size={16} />}
         />
         <StatCard
-          label="Menu items"
+          label={t("overview", "items")}
           value={draft.items.length}
-          detail={`${visibleItems} visible · ${hiddenItems} hidden`}
+          detail={t("overview", "itemsDetail", {
+            visible: visibleItems,
+            hidden: hiddenItems,
+          })}
           icon={<ShoppingBag size={16} />}
         />
         <StatCard
-          label="Sold out"
+          label={t("overview", "soldOut")}
           value={soldOutItems}
           detail={
-            soldOutItems === 0 ? "Everything is available" : "Marked for customers"
+            soldOutItems === 0
+              ? t("overview", "allAvailable")
+              : t("overview", "markedForCustomers")
           }
           icon={<PackageCheck size={16} />}
         />
         <StatCard
-          label="Live revision"
+          label={t("overview", "liveRevision")}
           value={publishedRevision || "—"}
           detail={
             lastPublishedAt
-              ? `Published ${new Intl.DateTimeFormat("en", {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                }).format(lastPublishedAt)}`
-              : "This menu has not been published"
+              ? t("overview", "publishedOn", {
+                  date: dateFormat.format(lastPublishedAt),
+                })
+              : t("overview", "neverPublishedDetail")
           }
           icon={<Send size={16} />}
         />
@@ -138,8 +154,8 @@ export default function AdminOverviewPage() {
       <div className="admin-dashboard-grid">
         <Panel>
           <PanelHeader
-            title="Quick actions"
-            description="The most common menu tasks, one click away."
+            title={t("overview", "quickActions")}
+            description={t("overview", "quickActionsDesc")}
           />
           <div className="admin-quick-actions">
             <Link href="/admin/items?new=1" className="admin-quick-action">
@@ -147,8 +163,8 @@ export default function AdminOverviewPage() {
                 <Plus size={17} />
               </span>
               <span>
-                <strong>Add an item</strong>
-                <small>Create a new menu listing</small>
+                <strong>{t("overview", "addItem")}</strong>
+                <small>{t("overview", "addItemDesc")}</small>
               </span>
               <ArrowRight size={15} />
             </Link>
@@ -157,8 +173,8 @@ export default function AdminOverviewPage() {
                 <Building2 size={17} />
               </span>
               <span>
-                <strong>Update profile</strong>
-                <small>Hours, details, and contact links</small>
+                <strong>{t("overview", "updateProfile")}</strong>
+                <small>{t("overview", "updateProfileDesc")}</small>
               </span>
               <ArrowRight size={15} />
             </Link>
@@ -167,8 +183,8 @@ export default function AdminOverviewPage() {
                 <ImageIcon size={17} />
               </span>
               <span>
-                <strong>Change the look</strong>
-                <small>Theme and brand colors</small>
+                <strong>{t("overview", "changeLook")}</strong>
+                <small>{t("overview", "changeLookDesc")}</small>
               </span>
               <ArrowRight size={15} />
             </Link>
@@ -177,16 +193,16 @@ export default function AdminOverviewPage() {
           <hr className="admin-divider" />
 
           <PanelHeader
-            title="Launch checklist"
-            description="Complete these essentials before sharing your menu."
+            title={t("overview", "checklist")}
+            description={t("overview", "checklistDesc")}
             action={
               menuReady && profileComplete ? (
                 <Badge tone="success" dot>
-                  Ready
+                  {t("overview", "ready")}
                 </Badge>
               ) : (
                 <Badge tone="warning" dot>
-                  In progress
+                  {t("overview", "inProgress")}
                 </Badge>
               )
             }
@@ -195,26 +211,26 @@ export default function AdminOverviewPage() {
             {[
               {
                 complete: profileComplete,
-                title: "Complete your business profile",
-                copy: "Add a cover, description, location, and opening hours.",
+                title: t("overview", "taskProfile"),
+                copy: t("overview", "taskProfileCopy"),
                 href: "/admin/business",
               },
               {
                 complete: draft.categories.length > 0,
-                title: "Organize menu categories",
-                copy: "Keep sections focused and easy to scan.",
+                title: t("overview", "taskCategories"),
+                copy: t("overview", "taskCategoriesCopy"),
                 href: "/admin/categories",
               },
               {
                 complete: draft.items.length > 0,
-                title: "Add menu items",
-                copy: "Include prices, descriptions, and appetizing photos.",
+                title: t("overview", "taskItems"),
+                copy: t("overview", "taskItemsCopy"),
                 href: "/admin/items",
               },
               {
                 complete: driveStatus === "connected" && driveConfigured,
-                title: "Connect Google Drive",
-                copy: "Your private drafts and public menu stay in your Drive.",
+                title: t("overview", "taskDrive"),
+                copy: t("overview", "taskDriveCopy"),
                 href: "/admin/settings",
               },
             ].map((item) => (
@@ -230,7 +246,7 @@ export default function AdminOverviewPage() {
                   <p>{item.copy}</p>
                 </div>
                 <Link href={item.href}>
-                  {item.complete ? "Review" : "Set up"}
+                  {item.complete ? t("overview", "review") : t("overview", "setUp")}
                 </Link>
               </div>
             ))}
@@ -240,19 +256,19 @@ export default function AdminOverviewPage() {
         <div className="admin-section-stack">
           <Panel>
             <PanelHeader
-              title="Menu status"
+              title={t("overview", "menuStatus")}
               action={
                 hasUnpublishedChanges ? (
                   <Badge tone="warning" dot>
-                    Draft changes
+                    {t("overview", "draftChanges")}
                   </Badge>
                 ) : publishedRevision ? (
                   <Badge tone="success" dot>
-                    Published
+                    {t("overview", "published")}
                   </Badge>
                 ) : (
                   <Badge tone="neutral" dot>
-                    Never published
+                    {t("overview", "neverPublished")}
                   </Badge>
                 )
               }
@@ -260,22 +276,20 @@ export default function AdminOverviewPage() {
             <div className="admin-callout admin-callout--success">
               <Check size={18} />
               <div>
-                <strong>Your live menu is safe</strong>
-                <div>
-                  Draft edits never appear to customers until you publish them.
-                </div>
+                <strong>{t("overview", "liveSafe")}</strong>
+                <div>{t("overview", "liveSafeBody")}</div>
               </div>
             </div>
             <div className="admin-form-footer">
               <Link href="/admin/publish" className="admin-button admin-button--primary admin-button--small">
-                Review and publish
+                {t("overview", "reviewAndPublish")}
                 <ArrowRight size={14} />
               </Link>
             </div>
           </Panel>
 
           <Panel>
-            <PanelHeader title="Recent activity" />
+            <PanelHeader title={t("overview", "recentActivity")} />
             <div className="admin-activity">
               <div className="admin-activity__item">
                 <span className="admin-activity__icon">
@@ -284,12 +298,12 @@ export default function AdminOverviewPage() {
                 <div>
                   <p>
                     {saveState === "saving"
-                      ? "Saving your latest draft changes"
+                      ? t("overview", "savingDraft")
                       : saveState === "error"
-                        ? "A draft save needs your attention"
-                        : "Draft is safely stored"}
+                        ? t("overview", "saveNeedsAttention")
+                        : t("overview", "draftStored")}
                   </p>
-                  <time>Current session</time>
+                  <time>{t("overview", "currentSession")}</time>
                 </div>
               </div>
               {lastPublishedAt ? (
@@ -298,14 +312,13 @@ export default function AdminOverviewPage() {
                     <Send size={15} />
                   </span>
                   <div>
-                    <p>Menu revision {publishedRevision} went live</p>
+                    <p>
+                      {t("overview", "revisionLive", {
+                        revision: publishedRevision,
+                      })}
+                    </p>
                     <time>
-                      {new Intl.DateTimeFormat("en", {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      }).format(lastPublishedAt)}
+                      {dateFormat.format(lastPublishedAt)}
                     </time>
                   </div>
                 </div>
@@ -317,10 +330,13 @@ export default function AdminOverviewPage() {
                   </span>
                   <div>
                     <p>
-                      {hiddenItems} hidden {hiddenItems === 1 ? "item is" : "items are"} kept in your
-                      draft
+                      {t(
+                        "overview",
+                        hiddenItems === 1 ? "hiddenKeptOne" : "hiddenKept",
+                        { count: hiddenItems },
+                      )}
                     </p>
-                    <time>Private to administrators</time>
+                    <time>{t("overview", "privateToAdmins")}</time>
                   </div>
                 </div>
               ) : null}

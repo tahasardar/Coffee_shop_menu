@@ -13,6 +13,7 @@ import {
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { useLocale } from "@/lib/i18n/context";
 import {
   Badge,
   Button,
@@ -125,8 +126,11 @@ function ColorField({
 
 export default function AppearancePage() {
   const { draft, updateDraft } = useAdminEditor();
+  const { t, locale: uiLocale } = useLocale();
   const theme = draft.business.theme;
-  const locale = draft.business.defaultLanguage;
+  // Content follows the interface language, so the field you see is the
+  // translation you are editing.
+  const locale = uiLocale;
   const businessName =
     draft.business.name[locale] || Object.values(draft.business.name)[0] || "Your café";
   const {
@@ -161,13 +165,13 @@ export default function AppearancePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Brand design"
-        title="Appearance"
-        description="Choose the public menu’s visual personality, then tune your colors. Brand colors safely override each preset."
+        eyebrow={t("appearance", "eyebrow")}
+        title={t("appearance", "title")}
+        description={t("appearance", "description")}
         actions={
           <Button onClick={() => void saveAppearance()} disabled={!isDirty}>
             <Save size={16} />
-            Save appearance
+            {t("appearance", "save")}
           </Button>
         }
       />
@@ -177,8 +181,8 @@ export default function AppearancePage() {
           <div className="admin-section-stack">
             <Panel>
               <PanelHeader
-                title="Theme preset"
-                description="Each preset adjusts typography, spacing, card shape, and image treatment."
+                title={t("appearance", "themePreset")}
+                description={t("appearance", "themePresetDesc")}
                 action={<Badge tone="brand">3 presets</Badge>}
               />
               <div className="admin-theme-grid">
@@ -228,12 +232,12 @@ export default function AppearancePage() {
 
             <Panel>
               <PanelHeader
-                title="Brand colors"
-                description="Accessible text colors are calculated separately; these colors guide accents and highlights."
+                title={t("appearance", "brandColors")}
+                description={t("appearance", "brandColorsDesc")}
               />
               <div className="admin-form-grid">
                 <ColorField
-                  label="Primary color"
+                  label={t("appearance", "primaryColor")}
                   value={values.primaryColor}
                   error={errors.primaryColor?.message}
                   onChange={(value) =>
@@ -244,7 +248,7 @@ export default function AppearancePage() {
                   }
                 />
                 <ColorField
-                  label="Accent color"
+                  label={t("appearance", "accentColor")}
                   value={values.accentColor}
                   error={errors.accentColor?.message}
                   onChange={(value) =>
@@ -268,31 +272,38 @@ export default function AppearancePage() {
                 <span style={{ background: activeTheme.colors.primary }} />
                 <span style={{ background: activeTheme.colors.muted }} />
               </div>
-              <Callout tone="info" title="Contrast is protected">
-                Menu text does not inherit a brand color when it would fall below
-                WCAG AA contrast.
+              <Callout tone="info" title={t("appearance", "contrastTitle")}>
+                {t("appearance", "contrastBody")}
               </Callout>
             </Panel>
           </div>
 
           <aside
             className="admin-section-stack"
-            aria-label="Color mode settings"
+            aria-label={t("appearance", "colorModeAside")}
           >
             <Panel>
               <PanelHeader
-                title="Color mode"
-                description="Control how the public menu responds to customer devices."
+                title={t("appearance", "colorMode")}
+                description={t("appearance", "colorModeDesc")}
               />
               <SegmentedControl
                 value={values.appearance}
-                label="Public menu color mode"
+                label={t("appearance", "colorModeLabel")}
                 options={[
-                  { value: "light", label: "Light", icon: <Sun size={14} /> },
-                  { value: "dark", label: "Dark", icon: <Moon size={14} /> },
+                  {
+                    value: "light",
+                    label: t("appearance", "light"),
+                    icon: <Sun size={14} />,
+                  },
+                  {
+                    value: "dark",
+                    label: t("appearance", "dark"),
+                    icon: <Moon size={14} />,
+                  },
                   {
                     value: "system",
-                    label: "System",
+                    label: t("appearance", "system"),
                     icon: <Laptop size={14} />,
                   },
                 ]}
@@ -301,13 +312,13 @@ export default function AppearancePage() {
                 }
               />
               <p className="admin-subtle" style={{ margin: "13px 0 0" }}>
-                System follows each visitor’s light or dark appearance preference.
+                {t("appearance", "systemNote")}
               </p>
             </Panel>
 
             <Panel className="admin-live-style-card">
               <PanelHeader
-                title="Live style sample"
+                title={t("appearance", "liveSample")}
                 action={<Palette size={17} />}
               />
               <div
@@ -341,12 +352,12 @@ export default function AppearancePage() {
         <div className="admin-sticky-save">
           <span>
             {isDirty
-              ? "Preview reflects these choices before they are saved."
-              : "Your current menu theme is shown above."}
+              ? t("appearance", "stickyDirty")
+              : t("appearance", "stickyClean")}
           </span>
           <Button type="submit" disabled={!isDirty}>
             <Save size={15} />
-            Save appearance
+            {t("appearance", "save")}
           </Button>
         </div>
       </form>

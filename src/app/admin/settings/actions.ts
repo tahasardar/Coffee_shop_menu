@@ -1,6 +1,6 @@
 "use server";
 
-import { signIn } from "@/auth";
+import { signIn, signOut } from "@/auth";
 
 /**
  * Starts a fresh Google consent flow so Drive hands back a new access and
@@ -12,4 +12,13 @@ import { signIn } from "@/auth";
  */
 export async function reconnectGoogleDrive(): Promise<void> {
   await signIn("google", { redirectTo: "/admin/settings" });
+}
+
+/**
+ * Clears the session cookie and returns to the login page. The Drive tokens
+ * live only inside that cookie, so signing out also revokes this browser's
+ * ability to reach the owner's Drive files.
+ */
+export async function signOutOfAdmin(): Promise<void> {
+  await signOut({ redirectTo: "/login" });
 }

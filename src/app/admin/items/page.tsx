@@ -38,6 +38,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import type { DraftItem } from "@/lib/menu/types";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { useLocale } from "@/lib/i18n/context";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import {
   Badge,
@@ -140,6 +141,7 @@ function PriceOptionsEditor({
   decimalDigits: number;
   onChange: (values: PriceOption[]) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="admin-option-editor">
       <div className="admin-field__heading">
@@ -153,8 +155,12 @@ function PriceOptionsEditor({
               <input
                 className="admin-input"
                 value={option.name}
-                placeholder={label === "Variations" ? "e.g. Large" : "e.g. Extra shot"}
-                aria-label={`${label} option ${index + 1} name`}
+                placeholder={
+                  label === t("items", "variations")
+                    ? t("items", "variationPlaceholder")
+                    : t("items", "addonPlaceholder")
+                }
+                aria-label={t("items", "optionName", { label, index: index + 1 })}
                 onChange={(event) =>
                   onChange(
                     values.map((value) =>
@@ -170,7 +176,7 @@ function PriceOptionsEditor({
                 value={option.price}
                 inputMode="decimal"
                 placeholder={decimalDigits ? "0.00" : "0"}
-                aria-label={`${label} option ${index + 1} price`}
+                aria-label={t("items", "optionPrice", { label, index: index + 1 })}
                 onChange={(event) =>
                   onChange(
                     values.map((value) =>
@@ -182,7 +188,9 @@ function PriceOptionsEditor({
                 }
               />
               <IconButton
-                label={`Remove ${option.name || "option"}`}
+                label={t("items", "removeOption", {
+                  name: option.name || t("items", "optionFallback"),
+                })}
                 onClick={() =>
                   onChange(values.filter((value) => value.id !== option.id))
                 }
@@ -204,7 +212,7 @@ function PriceOptionsEditor({
         }
       >
         <Plus size={14} />
-        Add option
+        {t("items", "addOption")}
       </Button>
     </div>
   );
@@ -246,9 +254,13 @@ function ItemRow({
     transition,
     isDragging,
   } = useSortable({ id: item.id });
-  const name = item.name[locale] || Object.values(item.name)[0] || "Untitled";
+  const { t } = useLocale();
+  const name =
+    item.name[locale] ||
+    Object.values(item.name)[0] ||
+    t("items", "untitled");
   const description =
-    item.shortDescription[locale] || "No short description";
+    item.shortDescription[locale] || t("items", "noShortDescription");
   const imageSource =
     item.imageUrl ||
     (item.imageFileId
@@ -287,7 +299,7 @@ function ItemRow({
               <Sparkles
                 size={12}
                 className="admin-featured-icon"
-                aria-label="Featured"
+                aria-label={t("items", "featured")}
               />
             ) : null}
           </strong>
@@ -296,9 +308,9 @@ function ItemRow({
             <span className="admin-mobile-item-price">{priceLabel}</span>
             <Badge>{categoryName}</Badge>
             <Badge tone={item.isAvailable ? "success" : "warning"}>
-              {item.isAvailable ? "Available" : "Sold out"}
+              {item.isAvailable ? t("items", "available") : t("items", "soldOut")}
             </Badge>
-            {!item.isVisible ? <Badge>Hidden</Badge> : null}
+            {!item.isVisible ? <Badge>{t("items", "hidden")}</Badge> : null}
           </span>
         </span>
       </div>
@@ -308,26 +320,33 @@ function ItemRow({
         type="button"
         className={`admin-status-button ${item.isAvailable ? "is-available" : "is-sold-out"}`}
         onClick={() => onAvailabilityChange(!item.isAvailable)}
-        aria-label={`Mark ${name} as ${item.isAvailable ? "sold out" : "available"}`}
+        aria-label={t("items", "markAs", {
+          name,
+          status: item.isAvailable ? t("items", "soldOut") : t("items", "available"),
+        })}
       >
         <span />
-        {item.isAvailable ? "Available" : "Sold out"}
+        {item.isAvailable ? t("items", "available") : t("items", "soldOut")}
       </button>
       <Toggle
         checked={item.isVisible}
         onChange={onVisibilityChange}
-        label={`${item.isVisible ? "Hide" : "Show"} ${name}`}
+        label={
+          item.isVisible
+            ? t("items", "hideItem", { name })
+            : t("items", "showItem", { name })
+        }
       />
       <div className="admin-list-actions admin-item-actions">
         <IconButton
-          label={`Move ${name} up`}
+          label={t("items", "moveUp", { name })}
           disabled={index === 0}
           onClick={() => onMove(-1)}
         >
           <ArrowUp size={14} />
         </IconButton>
         <IconButton
-          label={`Move ${name} down`}
+          label={t("items", "moveDown", { name })}
           disabled={index === total - 1}
           onClick={() => onMove(1)}
         >
@@ -353,7 +372,10 @@ function ItemRow({
 
 export default function ItemsPage() {
   const { draft, updateDraft } = useAdminEditor();
-  const locale = draft.business.defaultLanguage;
+  const { t, locale: uiLocale } = useLocale();
+  // Content follows the interface language, so the field you see is the
+  // translation you are editing.
+  const locale = uiLocale;
   const decimalDigits = draft.business.currency.decimalDigits;
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -647,21 +669,20 @@ export default function ItemsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Menu catalog"
-        title="Menu items"
-        description="Keep prices, descriptions, photos, visibility, and sold-out status accurate. Changes remain private until publish."
+        eyebrow={t("items", "eyebrow")}
+        title={t("items", "title")}
+        description={t("items", "description")}
         actions={
           <Button onClick={openNewItem} disabled={categories.length === 0}>
             <Plus size={16} />
-            Add item
+            {t("items", "add")}
           </Button>
         }
       />
 
       {categories.length === 0 ? (
-        <Callout tone="warning" title="Create a category first">
-          Every item needs a category. Add one on the Categories page, then return
-          here to build your menu.
+        <Callout tone="warning" title={t("items", "needCategoryTitle")}>
+          {t("items", "needCategoryBody")}
         </Callout>
       ) : null}
 
@@ -673,17 +694,17 @@ export default function ItemsPage() {
               className="admin-input"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, tag, or description…"
-              aria-label="Search menu items"
+              placeholder={t("items", "searchPlaceholder")}
+              aria-label={t("items", "searchLabel")}
             />
           </div>
           <select
             className="admin-select"
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
-            aria-label="Filter by category"
+            aria-label={t("items", "filterCategory")}
           >
-            <option value="all">All categories</option>
+            <option value="all">{t("items", "allCategories")}</option>
             {categories.map((category) => (
               <option value={category.id} key={category.id}>
                 {category.name[locale] || Object.values(category.name)[0]}
@@ -694,18 +715,21 @@ export default function ItemsPage() {
             className="admin-select"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
-            aria-label="Filter by status"
+            aria-label={t("items", "filterStatus")}
           >
-            <option value="all">All statuses</option>
-            <option value="available">Available</option>
-            <option value="sold-out">Sold out</option>
-            <option value="hidden">Hidden</option>
-            <option value="featured">Featured</option>
+            <option value="all">{t("items", "allStatuses")}</option>
+            <option value="available">{t("items", "available")}</option>
+            <option value="sold-out">{t("items", "soldOut")}</option>
+            <option value="hidden">{t("items", "hidden")}</option>
+            <option value="featured">{t("items", "featured")}</option>
           </select>
         </div>
         <Badge>
-          {filteredItems.length}{" "}
-          {filteredItems.length === 1 ? "result" : "results"}
+          {t(
+            "items",
+            filteredItems.length === 1 ? "resultsOne" : "results",
+            { count: filteredItems.length },
+          )}
         </Badge>
       </div>
 
@@ -713,11 +737,13 @@ export default function ItemsPage() {
         {filteredItems.length === 0 ? (
           <EmptyState
             icon={<ShoppingBag size={22} />}
-            title={draft.items.length ? "No items match" : "Add your first menu item"}
+            title={
+              draft.items.length ? t("items", "noMatch") : t("items", "firstItem")
+            }
             description={
               draft.items.length
-                ? "Try a different search or clear one of the filters."
-                : "Add a name, photo, price, and category. You can refine the details any time."
+                ? t("items", "noMatchBody")
+                : t("items", "firstItemBody")
             }
             action={
               draft.items.length ? (
@@ -729,12 +755,12 @@ export default function ItemsPage() {
                     setStatusFilter("all");
                   }}
                 >
-                  Clear filters
+                  {t("items", "clearFilters")}
                 </Button>
               ) : (
                 <Button onClick={openNewItem} disabled={!categories.length}>
                   <Plus size={15} />
-                  Add item
+                  {t("items", "add")}
                 </Button>
               )
             }
@@ -742,12 +768,12 @@ export default function ItemsPage() {
         ) : (
           <>
             <div className="admin-list-header admin-item-grid">
-              <span>Item</span>
-              <span>Category</span>
-              <span>Price</span>
-              <span>Availability</span>
-              <span>Visibility</span>
-              <span style={{ textAlign: "right" }}>Actions</span>
+              <span>{t("items", "colItem")}</span>
+              <span>{t("items", "colCategory")}</span>
+              <span>{t("items", "colPrice")}</span>
+              <span>{t("items", "colAvailability")}</span>
+              <span>{t("items", "colVisibility")}</span>
+              <span style={{ textAlign: "end" }}>{t("items", "colActions")}</span>
             </div>
             <DndContext
               sensors={sensors}
@@ -817,7 +843,7 @@ export default function ItemsPage() {
               <span>
                 Showing {filteredItems.length} of {draft.items.length} items
               </span>
-              <span>Drag or use arrow buttons to reorder</span>
+              <span>{t("items", "reorderHint")}</span>
             </div>
           </>
         )}
@@ -825,20 +851,20 @@ export default function ItemsPage() {
 
       <Dialog
         open={modalOpen}
-        title={editing ? "Edit menu item" : "Add menu item"}
-        description="Customer-facing details use your current default language."
+        title={editing ? t("items", "editTitle") : t("items", "addTitle")}
+        description={t("items", "dialogDesc")}
         size="large"
         onClose={() => setModalOpen(false)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t("common", "cancel")}
             </Button>
             <Button
               onClick={() => void saveItem()}
               disabled={comparePriceInvalid}
             >
-              {editing ? "Save changes" : "Add item"}
+              {editing ? t("items", "saveChanges") : t("items", "add")}
             </Button>
           </>
         }
@@ -846,19 +872,19 @@ export default function ItemsPage() {
         <form onSubmit={saveItem} className="admin-section-stack" noValidate>
           <div className="admin-form-grid">
             <Field
-              label="Item name"
+              label={t("items", "name")}
               error={errors.name?.message}
               className="admin-field--full"
             >
               <input
                 className="admin-input"
-                placeholder="e.g. Pistachio Latte"
+                placeholder={t("items", "namePlaceholder")}
                 autoFocus
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />
             </Field>
-            <Field label="Category" error={errors.categoryId?.message}>
+            <Field label={t("items", "category")} error={errors.categoryId?.message}>
               <select
                 className="admin-select"
                 aria-invalid={Boolean(errors.categoryId)}
@@ -873,7 +899,7 @@ export default function ItemsPage() {
               </select>
             </Field>
             <Field
-              label="Price"
+              label={t("items", "price")}
               hint={draft.business.currency.code}
               error={errors.price?.message}
             >
@@ -889,8 +915,8 @@ export default function ItemsPage() {
               </div>
             </Field>
             <Field
-              label="Compare-at price"
-              hint="Optional"
+              label={t("items", "compareAtPrice")}
+              hint={t("common", "optional")}
               error={
                 errors.compareAtPrice?.message ||
                 (comparePriceInvalid
@@ -908,26 +934,26 @@ export default function ItemsPage() {
             </Field>
             <div />
             <Field
-              label="Short description"
-              hint="Shown on item cards"
+              label={t("items", "shortDescription")}
+              hint={t("items", "shortDescriptionHint")}
               error={errors.shortDescription?.message}
               className="admin-field--full"
             >
               <textarea
                 className="admin-textarea"
-                placeholder="A concise, appetizing description…"
+                placeholder={t("items", "shortDescriptionPlaceholder")}
                 {...register("shortDescription")}
               />
             </Field>
             <Field
-              label="Full description"
-              hint="Shown in item details"
+              label={t("items", "fullDescription")}
+              hint={t("items", "fullDescriptionHint")}
               error={errors.fullDescription?.message}
               className="admin-field--full"
             >
               <textarea
                 className="admin-textarea"
-                placeholder="Ingredients, origin, preparation, or serving notes…"
+                placeholder={t("items", "fullDescriptionPlaceholder")}
                 {...register("fullDescription")}
               />
             </Field>
@@ -936,8 +962,8 @@ export default function ItemsPage() {
           <hr className="admin-divider" />
 
           <ImageUploader
-            label="Item photo"
-            description="Landscape or square image, ideally at least 1000 px wide."
+            label={t("items", "photo")}
+            description={t("items", "photoDesc")}
             value={image.url}
             fileId={image.fileId}
             kind="item"
@@ -948,36 +974,36 @@ export default function ItemsPage() {
 
           <div className="admin-form-grid">
             <Field
-              label="Tags"
-              hint="Comma-separated"
+              label={t("items", "tags")}
+              hint={t("items", "tagsHint")}
               error={errors.tags?.message}
             >
               <input
                 className="admin-input"
-                placeholder="Popular, New, Barista's Choice"
+                placeholder={t("items", "tagsPlaceholder")}
                 {...register("tags")}
               />
             </Field>
             <Field
-              label="Dietary labels"
-              hint="Comma-separated"
+              label={t("items", "dietary")}
+              hint={t("items", "tagsHint")}
               error={errors.dietaryLabels?.message}
             >
               <input
                 className="admin-input"
-                placeholder="Halal, Vegan, Gluten-Free"
+                placeholder={t("items", "dietaryPlaceholder")}
                 {...register("dietaryLabels")}
               />
             </Field>
             <Field
-              label="Allergens"
-              hint="Comma-separated"
+              label={t("items", "allergens")}
+              hint={t("items", "tagsHint")}
               error={errors.allergens?.message}
               className="admin-field--full"
             >
               <input
                 className="admin-input"
-                placeholder="Milk, Nuts, Gluten"
+                placeholder={t("items", "allergensPlaceholder")}
                 {...register("allergens")}
               />
             </Field>
@@ -985,15 +1011,15 @@ export default function ItemsPage() {
 
           <div className="admin-form-grid">
             <PriceOptionsEditor
-              label="Variations"
-              description="Size or serving options"
+              label={t("items", "variations")}
+              description={t("items", "variationsDesc")}
               values={variations}
               decimalDigits={decimalDigits}
               onChange={setVariations}
             />
             <PriceOptionsEditor
-              label="Add-ons"
-              description="Optional extras for display"
+              label={t("items", "addons")}
+              description={t("items", "addonsDesc")}
               values={addOns}
               decimalDigits={decimalDigits}
               onChange={setAddOns}
@@ -1008,35 +1034,35 @@ export default function ItemsPage() {
               onChange={(checked) =>
                 setValue("isAvailable", checked, { shouldDirty: true })
               }
-              label="Available"
-              description="Turn off to show a Sold Out label to customers."
+              label={t("items", "available")}
+              description={t("items", "availableDesc")}
             />
             <Toggle
               checked={watchedVisible}
               onChange={(checked) =>
                 setValue("isVisible", checked, { shouldDirty: true })
               }
-              label="Visible on menu"
-              description="Hidden items remain editable but are never published."
+              label={t("items", "visibleOnMenu")}
+              description={t("items", "visibleDesc")}
             />
             <Toggle
               checked={watchedFeatured}
               onChange={(checked) =>
                 setValue("isFeatured", checked, { shouldDirty: true })
               }
-              label="Featured"
-              description="Surface this item in the featured section."
+              label={t("items", "featured")}
+              description={t("items", "featuredDesc")}
             />
           </div>
 
           <Field
-            label="Internal notes"
-            hint="Never published"
+            label={t("items", "internalNotes")}
+            hint={t("items", "internalNotesHint")}
             error={errors.internalNotes?.message}
           >
             <textarea
               className="admin-textarea"
-              placeholder="Private preparation or staff note…"
+              placeholder={t("items", "internalNotesPlaceholder")}
               {...register("internalNotes")}
             />
           </Field>
@@ -1045,13 +1071,13 @@ export default function ItemsPage() {
 
       <Dialog
         open={Boolean(deleteTarget)}
-        title="Delete menu item?"
-        description="The item will be removed from your draft. It stays on the live menu until you publish."
+        title={t("items", "deleteTitle")}
+        description={t("items", "deleteDesc")}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t("common", "cancel")}
             </Button>
             <Button
               variant="danger"
@@ -1068,17 +1094,17 @@ export default function ItemsPage() {
               }}
             >
               <Trash2 size={15} />
-              Delete item
+              {t("items", "deleteItem")}
             </Button>
           </>
         }
       >
-        <Callout tone="warning" title="This cannot be undone">
+        <Callout tone="warning" title={t("items", "cannotUndo")}>
           {deleteTarget
             ? `${
                 deleteTarget.name[locale] ||
                 Object.values(deleteTarget.name)[0] ||
-                "This item"
+                t("items", "thisItem")
               } and its variations will be deleted from the draft.`
             : ""}
         </Callout>

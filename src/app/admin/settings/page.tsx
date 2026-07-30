@@ -12,20 +12,19 @@ import {
   KeyRound,
   Link2,
   RefreshCw,
-  RotateCcw,
   Settings2,
   ShieldCheck,
-  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { reconnectGoogleDrive } from "@/app/admin/settings/actions";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { intlLocale, useLocale } from "@/lib/i18n/context";
 import {
   Badge,
   Button,
   Callout,
-  Dialog,
+  IconButton,
   PageHeader,
   Panel,
   PanelHeader,
@@ -42,8 +41,8 @@ export default function SettingsPage() {
     publishedFileId,
     publishedFolderUrl,
     environmentMatches,
-    resetDraft,
   } = useAdminEditor();
+  const { t, locale } = useLocale();
   const [setupState, setSetupState] = useState<
     | { status: "idle" }
     | { status: "working" }
@@ -51,7 +50,6 @@ export default function SettingsPage() {
     | { status: "error"; message: string }
   >({ status: "idle" });
   const [copied, setCopied] = useState<"folder" | "json" | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
 
   const needsWorkspace = driveStatus === "connected" && !driveConfigured;
 
@@ -75,16 +73,16 @@ export default function SettingsPage() {
       setCopied(target);
       window.setTimeout(() => setCopied(null), 1600);
     } catch {
-      toast.error("Clipboard access was blocked. Select and copy the value.");
+      toast.error(t("settings", "clipboardBlocked"));
     }
   }
 
   return (
     <>
       <PageHeader
-        eyebrow="Workspace settings"
-        title="Google Drive & settings"
-        description="Manage the private Drive connection that stores your menu, images, drafts, and stable published bundle."
+        eyebrow={t("settings", "eyebrow")}
+        title={t("settings", "title")}
+        description={t("settings", "description")}
         actions={
           <Button
             variant="secondary"
@@ -97,7 +95,7 @@ export default function SettingsPage() {
                 driveStatus === "checking" ? "admin-upload-spinner" : ""
               }
             />
-            {driveStatus === "checking" ? "Checking…" : "Check connection"}
+            {driveStatus === "checking" ? t("settings", "checking") : t("settings", "checkConnection")}
           </Button>
         }
       />
@@ -106,8 +104,8 @@ export default function SettingsPage() {
         <div className="admin-section-stack">
           <Panel>
             <PanelHeader
-              title="Drive connection"
-              description="Menu Studio requests only the drive.file scope for files it creates."
+              title={t("settings", "connectionTitle")}
+              description={t("settings", "connectionDesc")}
             />
             <div className="admin-connection-card">
               <span className="admin-connection-card__icon">
@@ -117,20 +115,20 @@ export default function SettingsPage() {
                 <strong>
                   {driveStatus === "connected"
                     ? driveConfigured
-                      ? "Google Drive is connected"
-                      : "Google Drive is ready to set up"
+                      ? t("settings", "stateConnected")
+                      : t("settings", "stateReady")
                     : driveStatus === "checking"
-                      ? "Checking Google Drive…"
-                      : "Google Drive needs to be reconnected"}
+                      ? t("settings", "stateChecking")
+                      : t("settings", "stateDisconnected")}
                 </strong>
                 <p>
                   {driveStatus === "connected"
                     ? driveConfigured
-                      ? "Draft autosave and publishing permissions are available."
-                      : "Create the app-owned folder and stable public menu files to begin."
+                      ? t("settings", "stateConnectedDesc")
+                      : t("settings", "stateReadyDesc")
                     : driveStatus === "checking"
-                      ? "Verifying access to app-created files."
-                      : "Access may have expired or been revoked. Existing files are not deleted."}
+                      ? t("settings", "stateCheckingDesc")
+                      : t("settings", "stateDisconnectedDesc")}
                 </p>
               </div>
               {needsWorkspace ? (
@@ -142,8 +140,8 @@ export default function SettingsPage() {
                 >
                   <Folder size={14} />
                   {setupState.status === "working"
-                    ? "Creating…"
-                    : "Create Drive workspace"}
+                    ? t("settings", "creating")
+                    : t("settings", "createWorkspace")}
                 </Button>
               ) : (
                 <form action={reconnectGoogleDrive}>
@@ -157,66 +155,64 @@ export default function SettingsPage() {
                   >
                     <Link2 size={14} />
                     {driveStatus === "connected"
-                      ? "Reconnect"
-                      : "Connect Drive"}
+                      ? t("settings", "reconnect")
+                      : t("settings", "connectDrive")}
                   </Button>
                 </form>
               )}
             </div>
             {setupState.status === "success" ? (
               <div style={{ marginTop: 13 }}>
-                <Callout tone="success" title="Drive workspace created">
-                  Your current draft is now stored in the app-owned folder. Copy
-                  the stable published ZIP file ID below into Vercel.
+                <Callout tone="success" title={t("settings", "createdTitle")}>
+                  {t("settings", "createdBody")}
                 </Callout>
               </div>
             ) : null}
             {setupState.status === "error" ? (
               <div style={{ marginTop: 13 }}>
-                <Callout tone="danger" title="Workspace setup failed">
+                <Callout tone="danger" title={t("settings", "setupFailed")}>
                   {setupState.message}
                 </Callout>
               </div>
             ) : null}
             {driveStatus === "disconnected" ? (
               <div style={{ marginTop: 13 }}>
-                <Callout tone="warning" title="Your menu files are safe">
-                  Reconnecting grants access to the same app-created folder. It does
-                  not create a new folder or erase the current files.
+                <Callout tone="warning" title={t("settings", "filesSafeTitle")}>
+                  {t("settings", "filesSafeBody")}
                 </Callout>
               </div>
             ) : null}
             <div className="admin-connection-meta">
               <div>
-                <span>OAuth scope</span>
+                <span>{t("settings", "oauthScope")}</span>
                 <code>drive.file</code>
               </div>
               <div>
-                <span>Last draft save</span>
+                <span>{t("settings", "lastDraftSave")}</span>
                 <strong>
                   {lastSavedAt
-                    ? new Intl.DateTimeFormat("en", {
+                    ? new Intl.DateTimeFormat(intlLocale(locale), {
                         dateStyle: "medium",
                         timeStyle: "short",
                       }).format(lastSavedAt)
-                    : "This session"}
+                    : t("settings", "thisSession")}
                 </strong>
               </div>
               <div>
-                <span>Published revision</span>
-                <strong>{publishedRevision || "Never published"}</strong>
+                <span>{t("settings", "publishedRevision")}</span>
+                <strong>{publishedRevision || t("settings", "neverPublished")}</strong>
               </div>
             </div>
           </Panel>
 
           <Panel>
             <PanelHeader
-              title="App-created files"
-              description="Only the published bundle, its compatibility backup, and referenced images receive public read access."
+              title={t("settings", "appFiles")}
+              description={t("settings", "appFilesDesc")}
               action={
                 <Badge tone="success">
                   <ShieldCheck size={12} />
-                  Private by default
+                  {t("settings", "privateByDefault")}
                 </Badge>
               }
             />
@@ -228,9 +224,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>Cafe Digital Menu/</strong>
-                  <small>Root folder managed by this deployment</small>
+                  <small>{t("settings", "rootFolder")}</small>
                 </span>
-                <Badge tone="neutral">Private</Badge>
+                <Badge tone="neutral">{t("settings", "private")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -238,9 +234,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>settings.json</strong>
-                  <small>Folder IDs and private app configuration</small>
+                  <small>{t("settings", "settingsFile")}</small>
                 </span>
-                <Badge tone="neutral">Private</Badge>
+                <Badge tone="neutral">{t("settings", "private")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -248,9 +244,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>draft-menu.json</strong>
-                  <small>Autosaved owner editing copy</small>
+                  <small>{t("settings", "draftFile")}</small>
                 </span>
-                <Badge tone="neutral">Private</Badge>
+                <Badge tone="neutral">{t("settings", "private")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -258,9 +254,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>images/</strong>
-                  <small>Private originals you upload while editing</small>
+                  <small>{t("settings", "imagesFolder")}</small>
                 </span>
-                <Badge tone="neutral">Private</Badge>
+                <Badge tone="neutral">{t("settings", "private")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -268,9 +264,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>Daily Dose Public Menu/</strong>
-                  <small>The folder DATA_DRIVE_LINK points at</small>
+                  <small>{t("settings", "publicFolder")}</small>
                 </span>
-                <Badge tone="success">Public read</Badge>
+                <Badge tone="success">{t("settings", "publicRead")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -278,9 +274,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>published-menu.json</strong>
-                  <small>The live menu read by the website</small>
+                  <small>{t("settings", "publishedFile")}</small>
                 </span>
-                <Badge tone="success">Public read</Badge>
+                <Badge tone="success">{t("settings", "publicRead")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -288,9 +284,9 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>manifest.json</strong>
-                  <small>Size and checksum of every published file</small>
+                  <small>{t("settings", "manifestFile")}</small>
                 </span>
-                <Badge tone="success">Public read</Badge>
+                <Badge tone="success">{t("settings", "publicRead")}</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -298,104 +294,96 @@ export default function SettingsPage() {
                 </span>
                 <span>
                   <strong>assets/</strong>
-                  <small>Public copies of the images the menu references</small>
+                  <small>{t("settings", "assetsFolder")}</small>
                 </span>
-                <Badge tone="success">Public read</Badge>
+                <Badge tone="success">{t("settings", "publicRead")}</Badge>
               </div>
               </div>
             ) : (
-              <Callout tone="warning" title="Workspace not created yet">
-                Use Create Drive workspace above. Menu Studio will create this
-                folder structure once and immediately save your current draft.
+              <Callout tone="warning" title={t("settings", "notCreatedTitle")}>
+                {t("settings", "notCreatedBody")}
               </Callout>
             )}
           </Panel>
 
           <Panel>
             <PanelHeader
-              title="Published menu bootstrap"
-              description="The public website reads the menu straight out of this Drive folder."
+              title={t("settings", "bootstrapTitle")}
+              description={t("settings", "bootstrapDesc")}
               action={
                 environmentMatches ? (
                   <Badge tone="success">
                     <ShieldCheck size={12} />
-                    DATA_DRIVE_LINK matches
+                    {t("settings", "envMatches")}
                   </Badge>
                 ) : null
               }
             />
-            <Callout tone="info" title="The folder link stays stable">
-              Every publish replaces published-menu.json and manifest.json
-              inside this same folder, so the link never changes.
+            <Callout tone="info" title={t("settings", "stableTitle")}>
+              {t("settings", "stableBody")}
             </Callout>
             <div className="admin-file-id-stack">
               <div className="admin-file-id-box">
                 <span>
-                  <small>Public menu folder link</small>
+                  <small>{t("settings", "folderLink")}</small>
                   <code>
-                    {publishedFolderUrl || "Not created or configured yet"}
+                    {publishedFolderUrl || t("settings", "notConfigured")}
                   </code>
                 </span>
                 <div className="admin-file-id-actions">
-                  <Button
-                    variant="secondary"
-                    size="small"
+                  <IconButton
+                    label={
+                      copied === "folder"
+                        ? t("common", "copied")
+                        : t("settings", "copyFolderLink")
+                    }
                     onClick={() =>
                       void copyFileId(publishedFolderUrl, "folder")
                     }
                     disabled={!publishedFolderUrl}
                   >
                     {copied === "folder" ? (
-                      <Check size={14} />
+                      <Check size={15} />
                     ) : (
-                      <Link2 size={14} />
+                      <Link2 size={15} />
                     )}
-                    {copied === "folder" ? "Copied" : "Copy folder link"}
-                  </Button>
+                  </IconButton>
                 </div>
               </div>
               <div className="admin-file-id-box">
                 <span>
-                  <small>published-menu.json file ID</small>
-                  <code>{publishedFileId || "Not created or configured yet"}</code>
+                  <small>{t("settings", "menuFileId")}</small>
+                  <code>{publishedFileId || t("settings", "notConfigured")}</code>
                 </span>
-                <Button
-                  variant="secondary"
-                  size="small"
+                <IconButton
+                  label={
+                    copied === "json"
+                      ? t("common", "copied")
+                      : t("settings", "copyFileId")
+                  }
                   onClick={() => void copyFileId(publishedFileId, "json")}
                   disabled={!publishedFileId}
                 >
-                  {copied === "json" ? (
-                    <Check size={14} />
-                  ) : (
-                    <Copy size={14} />
-                  )}
-                  {copied === "json" ? "Copied" : "Copy file ID"}
-                </Button>
+                  {copied === "json" ? <Check size={15} /> : <Copy size={15} />}
+                </IconButton>
               </div>
             </div>
             <div className="admin-steps">
               <div className="admin-step">
                 <div>
-                  <strong>Copy the folder link above</strong>
-                  <p>
-                    Use the enclosing public folder, not an individual file.
-                    A raw folder ID is accepted too.
-                  </p>
+                  <strong>{t("settings", "stepCopy")}</strong>
+                  <p>{t("settings", "stepCopyBody")}</p>
                 </div>
               </div>
               <div className="admin-step">
                 <div>
-                  <strong>Open your Vercel project settings</strong>
-                  <p>
-                    Go to Settings → Environment Variables and add it to Production,
-                    Preview, and Development as needed.
-                  </p>
+                  <strong>{t("settings", "stepVercel")}</strong>
+                  <p>{t("settings", "stepVercelBody")}</p>
                 </div>
               </div>
               <div className="admin-step">
                 <div>
-                  <strong>Add the environment variables</strong>
+                  <strong>{t("settings", "stepEnv")}</strong>
                   <p>
                     Set{" "}
                     <code className="admin-code">DATA_DRIVE_LINK</code> to the
@@ -410,10 +398,8 @@ export default function SettingsPage() {
               </div>
               <div className="admin-step">
                 <div>
-                  <strong>Redeploy once</strong>
-                  <p>
-                    Future publishes update that same folder and require no redeploy.
-                  </p>
+                  <strong>{t("settings", "stepRedeploy")}</strong>
+                  <p>{t("settings", "stepRedeployBody")}</p>
                 </div>
               </div>
             </div>
@@ -424,7 +410,7 @@ export default function SettingsPage() {
                 rel="noreferrer"
                 className="admin-button admin-button--secondary admin-button--small"
               >
-                Open Vercel dashboard
+                {t("settings", "openVercel")}
                 <ExternalLink size={14} />
               </a>
             </div>
@@ -433,20 +419,20 @@ export default function SettingsPage() {
 
         <aside
           className="admin-section-stack"
-          aria-label="Drive help and security"
+          aria-label={t("settings", "helpAside")}
         >
           <Panel>
             <PanelHeader
-              title="Security at a glance"
+              title={t("settings", "security")}
               action={<KeyRound size={17} />}
             />
             <div className="admin-security-list">
               {[
-                "OAuth tokens stay in encrypted HTTP-only sessions.",
-                "Only allowlisted administrator emails can enter.",
-                "Draft files and settings remain private.",
-                "Public ZIP and backup JSON use an explicit field allowlist.",
-                "Only referenced published images become readable.",
+                t("settings", "security1"),
+                t("settings", "security2"),
+                t("settings", "security3"),
+                t("settings", "security4"),
+                t("settings", "security5"),
               ].map((item) => (
                 <div key={item}>
                   <Check size={13} />
@@ -457,89 +443,30 @@ export default function SettingsPage() {
           </Panel>
 
           <Panel>
-            <PanelHeader title="Troubleshooting" />
+            <PanelHeader title={t("settings", "troubleshooting")} />
             <div className="admin-troubleshooting">
               <details>
-                <summary>Google access was revoked</summary>
-                <p>
-                  Choose Reconnect above, sign in with the same allowlisted account,
-                  and approve Drive access again.
-                </p>
+                <summary>{t("settings", "troubleRevoked")}</summary>
+                <p>{t("settings", "troubleRevokedBody")}</p>
               </details>
               <details>
-                <summary>The public menu file is private</summary>
-                <p>
-                  Reconnect Drive, then publish again. The app repairs read-only
-                  sharing on the existing ZIP bundle and JSON backup.
-                </p>
+                <summary>{t("settings", "troublePrivate")}</summary>
+                <p>{t("settings", "troublePrivateBody")}</p>
               </details>
               <details>
-                <summary>Vercel reports an invalid file ID</summary>
-                <p>
-                  Paste only the Drive file ID—never a full URL—and redeploy after
-                  changing an environment variable.
-                </p>
+                <summary>{t("settings", "troubleInvalid")}</summary>
+                <p>{t("settings", "troubleInvalidBody")}</p>
               </details>
               <details>
-                <summary>Drive quota or rate limit</summary>
-                <p>
-                  Wait briefly and retry. Your previous live menu and current
-                  browser draft remain intact.
-                </p>
+                <summary>{t("settings", "troubleQuota")}</summary>
+                <p>{t("settings", "troubleQuotaBody")}</p>
               </details>
             </div>
           </Panel>
 
-          <Panel className="admin-danger-zone">
-            <PanelHeader
-              title="Restore sample draft"
-              description="Replace the editable draft with the included sample menu."
-              action={<TriangleAlert size={17} />}
-            />
-            <p className="admin-subtle">
-              This changes the private draft only. It does not delete Drive images
-              or alter the current live menu until you publish.
-            </p>
-            <Button
-              variant="secondary"
-              size="small"
-              onClick={() => setResetOpen(true)}
-            >
-              <RotateCcw size={14} />
-              Restore sample draft
-            </Button>
-          </Panel>
         </aside>
       </div>
 
-      <Dialog
-        open={resetOpen}
-        title="Restore the sample draft?"
-        description="Your current editable draft in this workspace will be replaced."
-        onClose={() => setResetOpen(false)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setResetOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                resetDraft();
-                setResetOpen(false);
-              }}
-            >
-              <RotateCcw size={15} />
-              Restore sample
-            </Button>
-          </>
-        }
-      >
-        <Callout tone="warning" title="Published menu is unaffected">
-          This only replaces the editable draft saved in this browser and Drive
-          when autosave runs.
-        </Callout>
-      </Dialog>
     </>
   );
 }

@@ -6,13 +6,14 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Building2,
+  ChevronDown,
   ChevronRight,
-  CircleHelp,
   Eye,
+  Languages,
   LayoutDashboard,
+  LogOut,
   Menu,
   Palette,
-  PanelLeftClose,
   RefreshCw,
   Send,
   Settings,
@@ -21,21 +22,33 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { signOutOfAdmin } from "@/app/admin/settings/actions";
+import { intlLocale, useLocale, type Translate } from "@/lib/i18n/context";
+import { localeList, locales, type Locale } from "@/lib/i18n/locales";
 import { useAdminEditor } from "./editor-context";
 import { IconButton } from "./ui";
 
+type NavKey =
+  | "overview"
+  | "business"
+  | "categories"
+  | "items"
+  | "appearance"
+  | "preview"
+  | "publish";
+
 const navigation = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/business", label: "Business", icon: Building2 },
-  { href: "/admin/categories", label: "Categories", icon: Shapes },
-  { href: "/admin/items", label: "Menu items", icon: ShoppingBag },
-  { href: "/admin/appearance", label: "Appearance", icon: Palette },
-];
+  { href: "/admin", key: "overview", icon: LayoutDashboard },
+  { href: "/admin/business", key: "business", icon: Building2 },
+  { href: "/admin/categories", key: "categories", icon: Shapes },
+  { href: "/admin/items", key: "items", icon: ShoppingBag },
+  { href: "/admin/appearance", key: "appearance", icon: Palette },
+] satisfies Array<{ href: string; key: NavKey; icon: typeof LayoutDashboard }>;
 
 const workflowNavigation = [
-  { href: "/admin/preview", label: "Preview", icon: Eye },
-  { href: "/admin/publish", label: "Publish", icon: Send },
-];
+  { href: "/admin/preview", key: "preview", icon: Eye },
+  { href: "/admin/publish", key: "publish", icon: Send },
+] satisfies Array<{ href: string; key: NavKey; icon: typeof LayoutDashboard }>;
 
 function NavLink({
   href,
@@ -70,14 +83,105 @@ function NavLink({
   );
 }
 
+function LanguageSwitcher({
+  locale,
+  setLocale,
+  label,
+}: {
+  locale: Locale;
+  setLocale: (next: Locale) => void;
+  label: string;
+}) {
+  return (
+    /*
+      The native <select> is stretched invisibly across the whole row so the
+      control keeps platform behaviour — the iOS wheel picker, keyboard support,
+      screen-reader semantics — while the visible layout matches the rows above
+      and below it.
+    */
+    <label className="admin-sidebar-row admin-language">
+      <span className="admin-sidebar-row__icon" aria-hidden="true">
+        <Languages size={17} />
+      </span>
+      <span className="admin-sidebar-row__text">
+        <strong>{label}</strong>
+        <small>{locales[locale].nativeName}</small>
+      </span>
+      <ChevronDown
+        size={15}
+        className="admin-sidebar-row__chevron"
+        aria-hidden="true"
+      />
+      <select
+        className="admin-language__select"
+        value={locale}
+        onChange={(event) => setLocale(event.target.value as Locale)}
+        aria-label={label}
+      >
+        {localeList.map((entry) => (
+          <option key={entry.code} value={entry.code}>
+            {entry.nativeName}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function AccountBlock({
+  accountEmail,
+  accountName,
+  t,
+}: {
+  accountEmail: string | null;
+  accountName: string | null;
+  t: Translate;
+}) {
+  const display = accountName?.trim() || accountEmail || t("account", "owner");
+  const initials =
+    display
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+
+  return (
+    <div className="admin-sidebar-row admin-profile">
+      <span className="admin-profile__avatar" aria-hidden="true">
+        {initials}
+      </span>
+      <span className="admin-sidebar-row__text">
+        <strong title={display}>{display}</strong>
+        <small>{t("account", "owner")}</small>
+      </span>
+      <form action={signOutOfAdmin}>
+        <IconButton
+          label={t("account", "signOut")}
+          type="submit"
+          className="admin-signout"
+        >
+          <LogOut size={16} />
+        </IconButton>
+      </form>
+    </div>
+  );
+}
+
 function SidebarContent({
   pathname,
   onNavigate,
+  accountEmail,
+  accountName,
 }: {
   pathname: string;
   onNavigate?: () => void;
+  accountEmail: string | null;
+  accountName: string | null;
 }) {
   const { driveStatus, driveConfigured } = useAdminEditor();
+  const { t, locale, setLocale } = useLocale();
   const isActive = (href: string) =>
     href === "/admin" ? pathname === href : pathname.startsWith(href);
 
@@ -95,25 +199,31 @@ function SidebarContent({
         </span>
         <span>
           <strong>Daily Dose Cafe</strong>
-          <small>Menu workspace</small>
+          <small>{t("brand", "workspace")}</small>
         </span>
       </Link>
 
-      <nav className="admin-navigation" aria-label="Dashboard">
-        <p className="admin-nav-label">Manage</p>
+      <nav className="admin-navigation" aria-label={t("nav", "dashboard")}>
+        <p className="admin-nav-label">{t("nav", "manage")}</p>
         {navigation.map((item) => (
           <NavLink
             key={item.href}
-            {...item}
+            href={item.href}
+            icon={item.icon}
+            label={t("nav", item.key)}
             active={isActive(item.href)}
             onClick={onNavigate}
           />
         ))}
-        <p className="admin-nav-label admin-nav-label--spaced">Workflow</p>
+        <p className="admin-nav-label admin-nav-label--spaced">
+          {t("nav", "workflow")}
+        </p>
         {workflowNavigation.map((item) => (
           <NavLink
             key={item.href}
-            {...item}
+            href={item.href}
+            icon={item.icon}
+            label={t("nav", item.key)}
             active={isActive(item.href)}
             onClick={onNavigate}
           />
@@ -123,10 +233,10 @@ function SidebarContent({
       <div className="admin-sidebar__footer">
         <Link
           href="/admin/settings"
-          className={`admin-drive-card ${isActive("/admin/settings") ? "is-active" : ""}`}
+          className={`admin-sidebar-row admin-drive-card ${isActive("/admin/settings") ? "is-active" : ""}`}
           onClick={onNavigate}
         >
-          <span className="admin-drive-card__icon">
+          <span className="admin-sidebar-row__icon admin-drive-card__icon">
             <span
               className={`admin-status-dot admin-status-dot--${
                 driveStatus === "connected" && !driveConfigured
@@ -137,52 +247,70 @@ function SidebarContent({
             />
             <Settings size={18} />
           </span>
-          <span>
-            <strong>Google Drive</strong>
+          <span className="admin-sidebar-row__text">
+            <strong>{t("drive", "title")}</strong>
             <small>
               {driveStatus === "connected"
                 ? driveConfigured
-                  ? "Connected"
-                  : "Setup needed"
+                  ? t("drive", "connected")
+                  : t("drive", "setupNeeded")
                 : driveStatus === "checking"
-                  ? "Checking connection"
-                  : "Needs attention"}
+                  ? t("drive", "checking")
+                  : t("drive", "needsAttention")}
             </small>
           </span>
-          <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight
+            size={15}
+            className="admin-sidebar-row__chevron"
+            aria-hidden="true"
+          />
         </Link>
-        <button className="admin-profile" type="button">
-          <span className="admin-profile__avatar" aria-hidden="true">
-            AM
-          </span>
-          <span>
-            <strong>Admin Manager</strong>
-            <small>Owner</small>
-          </span>
-          <CircleHelp size={17} aria-hidden="true" />
-        </button>
+        <LanguageSwitcher
+          locale={locale}
+          setLocale={setLocale}
+          label={t("locale", "label")}
+        />
+        <AccountBlock
+          accountEmail={accountEmail}
+          accountName={accountName}
+          t={t}
+        />
       </div>
     </>
   );
 }
 
-const routeTitles: Record<string, string> = {
-  "/admin": "Overview",
-  "/admin/business": "Business profile",
-  "/admin/categories": "Categories",
-  "/admin/items": "Menu items",
-  "/admin/appearance": "Appearance",
-  "/admin/preview": "Preview",
-  "/admin/publish": "Publish",
-  "/admin/settings": "Settings",
-};
+const routeTitleKeys = {
+  "/admin": "overview",
+  "/admin/business": "businessProfile",
+  "/admin/categories": "categories",
+  "/admin/items": "items",
+  "/admin/appearance": "appearance",
+  "/admin/preview": "preview",
+  "/admin/publish": "publish",
+  "/admin/settings": "settings",
+} as const;
 
-export function AdminShell({ children }: { children: ReactNode }) {
+export function AdminShell({
+  children,
+  accountEmail = null,
+  accountName = null,
+}: {
+  children: ReactNode;
+  accountEmail?: string | null;
+  accountName?: string | null;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileDrawerRef = useRef<HTMLElement>(null);
   const { saveState, lastSavedAt, retrySave } = useAdminEditor();
-  const title = routeTitles[pathname] ?? "Dashboard";
+  const { t, locale, dir } = useLocale();
+  // The drawer is anchored to the inline-start edge, which is the right side
+  // in Arabic and Badini.
+  const offscreenX = dir === "rtl" ? "100%" : "-100%";
+  const titleKey =
+    routeTitleKeys[pathname as keyof typeof routeTitleKeys] ?? "dashboard";
+  const title = t("nav", titleKey);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
@@ -228,22 +356,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const saveLabel =
     saveState === "saving"
-      ? "Saving changes…"
+      ? t("saveState", "saving")
       : saveState === "unsaved"
-        ? "Unsaved changes"
+        ? t("saveState", "unsaved")
         : saveState === "error"
-          ? "Save failed"
+          ? t("saveState", "error")
           : lastSavedAt
-            ? `Saved ${new Intl.DateTimeFormat("en", {
-                hour: "numeric",
-                minute: "2-digit",
-              }).format(lastSavedAt)}`
-            : "All changes saved";
+            ? t("saveState", "savedAt", {
+                time: new Intl.DateTimeFormat(intlLocale(locale), {
+                  hour: "numeric",
+                  minute: "2-digit",
+                }).format(lastSavedAt),
+              })
+            : t("saveState", "allSaved");
 
   return (
     <div className="admin-app">
-      <aside className="admin-sidebar" aria-label="Dashboard sidebar">
-        <SidebarContent pathname={pathname} />
+      <aside className="admin-sidebar" aria-label={t("nav", "sidebar")}>
+        <SidebarContent
+          pathname={pathname}
+          accountEmail={accountEmail}
+          accountName={accountName}
+        />
       </aside>
 
       <AnimatePresence>
@@ -251,7 +385,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <>
             <motion.button
               type="button"
-              aria-label="Close navigation"
+              aria-label={t("nav", "closeNavigation")}
               className="admin-mobile-backdrop"
               onClick={() => setMobileOpen(false)}
               initial={{ opacity: 0 }}
@@ -263,14 +397,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
               className="admin-mobile-drawer"
               role="dialog"
               aria-modal="true"
-              aria-label="Dashboard navigation"
-              initial={{ x: "-100%" }}
+              aria-label={t("nav", "dashboard")}
+              initial={{ x: offscreenX }}
               animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
+              exit={{ x: offscreenX }}
               transition={{ type: "spring", stiffness: 370, damping: 38 }}
             >
               <IconButton
-                label="Close navigation"
+                label={t("nav", "closeNavigation")}
                 className="admin-mobile-drawer__close"
                 onClick={() => setMobileOpen(false)}
               >
@@ -279,6 +413,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <SidebarContent
                 pathname={pathname}
                 onNavigate={() => setMobileOpen(false)}
+                accountEmail={accountEmail}
+                accountName={accountName}
               />
             </motion.aside>
           </>
@@ -289,18 +425,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="admin-topbar">
           <div className="admin-topbar__left">
             <IconButton
-              label="Open navigation"
+              label={t("nav", "openNavigation")}
               className="admin-mobile-menu"
               onClick={() => setMobileOpen(true)}
             >
               <Menu size={21} />
             </IconButton>
-            <PanelLeftClose
-              size={18}
-              className="admin-topbar__sidebar-icon"
-              aria-hidden="true"
-            />
-            <span className="admin-topbar__crumb">Menu Studio</span>
+            <span className="admin-topbar__crumb">{t("brand", "studio")}</span>
             <ChevronRight size={14} aria-hidden="true" />
             <strong>{title}</strong>
           </div>
@@ -328,10 +459,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
               href="/"
               target="_blank"
               className="admin-view-menu"
-              title="Open live menu in a new tab"
+              title={t("topbar", "viewLiveMenuTitle")}
             >
               <Eye size={16} />
-              <span>View live menu</span>
+              <span>{t("topbar", "viewLiveMenu")}</span>
             </Link>
           </div>
         </header>
@@ -347,7 +478,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </motion.div>
         </main>
 
-        <nav className="admin-bottom-nav" aria-label="Mobile dashboard">
+        <nav className="admin-bottom-nav" aria-label={t("nav", "mobileNav")}>
           {[
             navigation[0],
             navigation[2],
@@ -367,7 +498,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
               >
                 <Icon size={19} />
-                <span>{item.label === "Menu items" ? "Items" : item.label}</span>
+                <span>{t("nav", item.key === "items" ? "itemsShort" : item.key)}</span>
               </Link>
             );
           })}

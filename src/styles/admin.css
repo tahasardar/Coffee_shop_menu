@@ -1,3 +1,11 @@
+:root {
+  --admin-flip: 1;
+}
+
+[dir="rtl"] {
+  --admin-flip: -1;
+}
+
 .admin-app {
   --admin-bg: #f5f6f4;
   --admin-surface: #ffffff;
@@ -81,7 +89,9 @@
 .admin-sidebar {
   position: fixed;
   z-index: 30;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
   display: flex;
   width: 244px;
   flex-direction: column;
@@ -121,9 +131,7 @@
   object-fit: cover;
 }
 
-.admin-brand > span:last-child,
-.admin-profile > span:nth-child(2),
-.admin-drive-card > span:nth-child(2) {
+.admin-brand > span:last-child {
   display: grid;
   min-width: 0;
   gap: 2px;
@@ -204,7 +212,7 @@
   position: absolute;
   z-index: 2;
   top: 50%;
-  right: 7px;
+  inset-inline-end: 7px;
   width: 4px;
   height: 4px;
   border-radius: 50%;
@@ -219,45 +227,125 @@
   padding: 10px 11px 15px;
 }
 
-.admin-drive-card,
-.admin-profile {
+/*
+  Drive status, language and account are three different controls (a link, a
+  select and a form) that must still read as one stack, so they share a single
+  row shape: fixed icon tile, flexible label column, trailing affordance.
+*/
+.admin-sidebar-row {
+  position: relative;
   display: grid;
-  min-width: 0;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.035);
+  gap: 9px;
+  min-height: 50px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
   color: white;
-  text-align: left;
+  text-align: start;
   text-decoration: none;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
 }
 
-.admin-drive-card {
-  grid-template-columns: 34px minmax(0, 1fr) 16px;
-  gap: 8px;
-  padding: 10px;
+.admin-sidebar-row:hover,
+.admin-sidebar-row.is-active {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
 }
 
-.admin-drive-card:hover,
-.admin-drive-card.is-active {
-  background: rgba(255, 255, 255, 0.075);
+/* `:has` keeps the ring on the row while focus sits on the nested control. */
+.admin-sidebar-row:focus-visible,
+.admin-sidebar-row:has(:focus-visible) {
+  outline: 2px solid rgba(120, 205, 160, 0.85);
+  outline-offset: 2px;
 }
 
-.admin-drive-card__icon {
+.admin-sidebar-row__icon {
   position: relative;
   display: grid;
   width: 32px;
   height: 32px;
   place-items: center;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #d8dfda;
+  background: rgba(255, 255, 255, 0.075);
+  color: #d5ddd7;
+}
+
+.admin-sidebar-row__text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.admin-sidebar-row__text strong,
+.admin-sidebar-row__text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-sidebar-row__text strong {
+  font-size: 0.78rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.admin-sidebar-row__text small {
+  color: #98a49d;
+  font-size: 0.67rem;
+}
+
+.admin-sidebar-row__chevron {
+  color: #7f8b84;
+  transition: color 160ms ease;
+}
+
+.admin-sidebar-row:hover .admin-sidebar-row__chevron {
+  color: #c6cfc9;
+}
+
+/* The chevron points along the reading direction. */
+[dir="rtl"] .admin-drive-card .admin-sidebar-row__chevron {
+  transform: scaleX(-1);
+}
+
+.admin-language__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.admin-language option {
+  background: white;
+  color: #1d241f;
+}
+
+.admin-signout {
+  color: #a9b4ad;
+}
+
+.admin-signout:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+[dir="rtl"] .admin-signout svg {
+  transform: scaleX(-1);
 }
 
 .admin-status-dot {
   position: absolute;
   top: -1px;
-  right: -1px;
+  inset-inline-end: -1px;
   width: 8px;
   height: 8px;
   border: 2px solid var(--admin-sidebar);
@@ -276,55 +364,23 @@
   background: #e37770;
 }
 
-.admin-drive-card strong,
-.admin-profile strong {
-  overflow: hidden;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.admin-drive-card small,
-.admin-profile small {
-  color: #94a198;
-  font-size: 0.66rem;
-}
-
-.admin-drive-card > svg {
-  color: #6d7a72;
-}
-
-.admin-profile {
-  grid-template-columns: 34px minmax(0, 1fr) 18px;
-  gap: 9px;
-  padding: 8px 10px;
-  cursor: pointer;
-}
-
-.admin-profile:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .admin-profile__avatar {
   display: grid;
   width: 32px;
   height: 32px;
   place-items: center;
-  border-radius: 10px;
-  background: #e4b99e;
-  color: #5c2e1c;
-  font-size: 0.69rem;
-  font-weight: 750;
-}
-
-.admin-profile > svg {
-  color: #78857d;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: linear-gradient(140deg, #edc7ab, #d99f79);
+  color: #4d2716;
+  font-size: 0.66rem;
+  font-weight: 760;
+  letter-spacing: 0.02em;
 }
 
 .admin-main {
   min-height: 100vh;
-  margin-left: 244px;
+  margin-inline-start: 244px;
 }
 
 .admin-topbar {
@@ -357,11 +413,6 @@
 .admin-topbar__left strong {
   color: var(--admin-text);
   font-weight: 620;
-}
-
-.admin-topbar__sidebar-icon {
-  margin-right: 3px;
-  color: #9aa29e;
 }
 
 .admin-topbar__right {
@@ -593,6 +644,11 @@
   color: var(--admin-text);
 }
 
+.admin-icon-button:focus-visible {
+  outline: 2px solid var(--admin-green, #3f8f63);
+  outline-offset: 2px;
+}
+
 .admin-icon-button:disabled {
   cursor: not-allowed;
   opacity: 0.32;
@@ -731,6 +787,15 @@
 .admin-select {
   width: 100%;
   min-height: 40px;
+  /*
+    These fields hold menu content, not interface text, so their direction has
+    to follow what the owner typed rather than the interface language — an
+    English item name inside an RTL page would otherwise render with its
+    punctuation flipped to the wrong end. `plaintext` is the CSS equivalent of
+    `dir="auto"` and applies to every field at once.
+  */
+  text-align: start;
+  unicode-bidi: plaintext;
   border: 1px solid var(--admin-border);
   border-radius: 9px;
   background: #fff;
@@ -785,14 +850,14 @@
 .admin-input-with-icon > svg {
   position: absolute;
   top: 50%;
-  left: 11px;
+  inset-inline-start: 11px;
   color: #8f9993;
   pointer-events: none;
   transform: translateY(-50%);
 }
 
 .admin-input-with-icon > .admin-input {
-  padding-left: 35px;
+  padding-inline-start: 35px;
 }
 
 .admin-form-footer {
@@ -863,7 +928,7 @@
 .admin-switch__thumb {
   position: absolute;
   top: 3px;
-  left: 3px;
+  inset-inline-start: 3px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -877,7 +942,7 @@
 }
 
 .admin-switch input:checked + .admin-switch__track .admin-switch__thumb {
-  transform: translateX(16px);
+  transform: translateX(calc(16px * var(--admin-flip, 1)));
 }
 
 .admin-switch input:focus-visible + .admin-switch__track {
@@ -967,6 +1032,13 @@
 }
 
 .admin-dialog {
+  /*
+    A modal <dialog> is centred by the UA's `margin: auto`, which the global
+    reset clears. Without it the dialog falls to the inline-start edge — the
+    right-hand side in Arabic and Badini, where it renders half off-screen.
+  */
+  inset: 0;
+  margin: auto;
   width: min(94vw, 540px);
   max-height: min(88vh, 760px);
   padding: 0;
@@ -1315,6 +1387,16 @@
   gap: 12px;
 }
 
+/*
+  The row grids have real minimum widths. Between the tablet breakpoints that
+  minimum can exceed the content column, so the panel scrolls itself rather than
+  stretching the page and creating a horizontal scrollbar on the whole admin.
+*/
+.admin-list {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 .admin-list-header {
   min-height: 39px;
   padding: 0 16px;
@@ -1537,7 +1619,8 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 4px 9px 4px 5px;
+  padding-block: 4px;
+  padding-inline: 5px 9px;
   border: 1px solid var(--admin-border);
   border-radius: 9px;
   background: white;
@@ -1618,9 +1701,8 @@
 
 .admin-theme-card__preview::after {
   position: absolute;
-  right: 16px;
+  inset-inline: 16px;
   bottom: 12px;
-  left: 16px;
   height: 35px;
   border-radius: 7px;
   background:
@@ -1886,11 +1968,11 @@
 
 .admin-success-ring::before {
   top: -15px;
-  left: 5px;
+  inset-inline-start: 5px;
 }
 
 .admin-success-ring::after {
-  right: -13px;
+  inset-inline-end: -13px;
   bottom: 11px;
   animation-delay: 80ms;
 }
@@ -2195,7 +2277,8 @@
   justify-content: space-between;
   gap: 18px;
   margin: 17px auto 0;
-  padding: 8px 9px 8px 16px;
+  padding-block: 8px;
+  padding-inline: 16px 9px;
   border: 1px solid rgba(210, 216, 212, 0.92);
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.91);
@@ -2571,7 +2654,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
+  gap: 10px;
   margin: 15px 0 20px;
   padding: 11px 12px;
   border: 1px solid var(--admin-border);
@@ -2583,6 +2666,16 @@
   display: grid;
   gap: 10px;
   margin: 15px 0 20px;
+}
+
+.admin-file-id-box > span:first-child {
+  min-width: 0;
+}
+
+.admin-file-id-box .admin-icon-button {
+  flex: 0 0 auto;
+  border-color: var(--admin-border);
+  background: white;
 }
 
 .admin-file-id-stack .admin-file-id-box {
@@ -2665,18 +2758,6 @@
   line-height: 1.5;
 }
 
-.admin-danger-zone {
-  border-color: #edd8d5;
-}
-
-.admin-danger-zone .admin-panel-header > svg {
-  color: var(--admin-red);
-}
-
-.admin-danger-zone .admin-button {
-  margin-top: 10px;
-}
-
 @keyframes admin-spin {
   to {
     transform: rotate(360deg);
@@ -2735,13 +2816,28 @@
   }
 }
 
+@media (max-width: 900px) {
+  .admin-item-grid {
+    grid-template-columns: minmax(180px, 1fr) 78px 60px 140px;
+  }
+
+  /* Category column duplicates the badge already shown under the item name. */
+  .admin-item-grid > :nth-child(2) {
+    display: none;
+  }
+
+  .admin-category-grid {
+    grid-template-columns: 26px minmax(150px, 1.6fr) 70px 64px 120px;
+  }
+}
+
 @media (max-width: 860px) {
   .admin-sidebar {
     display: none;
   }
 
   .admin-main {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .admin-topbar {
@@ -2749,7 +2845,6 @@
     padding: 0 18px;
   }
 
-  .admin-topbar__sidebar-icon,
   .admin-topbar__crumb,
   .admin-topbar__left > svg:not(.admin-mobile-menu svg) {
     display: none;
@@ -2757,7 +2852,7 @@
 
   .admin-mobile-menu {
     display: inline-grid;
-    margin-right: 3px;
+    margin-inline-end: 3px;
   }
 
   .admin-mobile-backdrop {
@@ -2775,7 +2870,9 @@
   .admin-mobile-drawer {
     position: fixed;
     z-index: 50;
-    inset: 0 auto 0 0;
+    inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
     display: flex;
     width: min(88vw, 286px);
     flex-direction: column;
@@ -2784,14 +2881,14 @@
       radial-gradient(circle at 5% 100%, rgba(184, 95, 59, 0.16), transparent 35%),
       var(--admin-sidebar);
     color: white;
-    box-shadow: 15px 0 40px rgba(11, 17, 13, 0.23);
+    box-shadow: calc(15px * var(--admin-flip)) 0 40px rgba(11, 17, 13, 0.23);
   }
 
   .admin-mobile-drawer__close {
     position: absolute;
     z-index: 2;
     top: 21px;
-    right: 13px;
+    inset-inline-end: 13px;
     color: #aab5ae;
   }
 
@@ -2814,6 +2911,21 @@
 }
 
 @media (max-width: 680px) {
+  .admin-preview-stage {
+    min-height: 0;
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .admin-preview-render {
+    height: min(66vh, 620px);
+    min-height: 460px;
+  }
+
+  .admin-preview-frame {
+    min-height: 0;
+  }
+
   .admin-content {
     padding: 25px 15px 93px;
   }
@@ -2919,9 +3031,8 @@
   .admin-bottom-nav {
     position: fixed;
     z-index: 28;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
-    left: 0;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     min-height: calc(62px + env(safe-area-inset-bottom));
@@ -3028,7 +3139,7 @@
 
   .admin-sticky-save {
     bottom: 72px;
-    padding-left: 11px;
+    padding-inline-start: 11px;
   }
 
   .admin-sticky-save > span {
@@ -3211,5 +3322,111 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/*
+  Machine identifiers (Drive file IDs, folder links, env var names) are always
+  read left-to-right regardless of interface language.
+*/
+.admin-code,
+.admin-file-id-box code,
+.admin-connection-meta code {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: embed;
+}
+
+
+/*
+  Menu content rendered as text — category and item names, descriptions — is
+  written by the owner in whatever language they chose, so it must not inherit
+  the interface direction. Without this, an English description shows its full
+  stop at the left edge inside an RTL page.
+*/
+.admin-list-identity strong,
+.admin-list-identity small,
+.admin-list-identity p,
+.admin-item-card strong,
+.admin-item-card small,
+.admin-item-card p {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+
+
+/*
+  A translatable detail: one input per language, stacked, so every translation
+  can be written in a single pass. Badini is first because it is the language
+  the others fall back to.
+*/
+.admin-localized {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-localized__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-localized__label {
+  color: var(--admin-text);
+  font-size: 0.73rem;
+  font-weight: 640;
+}
+
+.admin-localized__hint {
+  color: var(--admin-muted);
+  font-size: 0.67rem;
+}
+
+.admin-localized__row {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-localized__lang {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #6d7972;
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.admin-localized__required {
+  color: #c4553f;
+  font-weight: 700;
+}
+
+.admin-localized__optional {
+  color: #9aa49e;
+  font-weight: 500;
+}
+
+.admin-localized__error {
+  margin: 0;
+  color: #c4553f;
+  font-size: 0.67rem;
+}
+
+
+/*
+  The camera button is only meaningful on a device with a camera and a touch
+  input. Desktop browsers ignore `capture` and would just open a second,
+  identical file picker, so the control is hidden there.
+*/
+.admin-camera-button {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .admin-camera-button {
+    display: inline-flex;
   }
 }

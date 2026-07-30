@@ -33,6 +33,15 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { DraftCategory } from "@/lib/menu/types";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import {
+  compactLocalizedValue,
+  enabledContentLocales,
+  LocalizedField,
+  localizedValueFrom,
+  missingRequiredTranslation,
+  type LocalizedValue,
+} from "@/components/admin/localized-field";
+import { useLocale } from "@/lib/i18n/context";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import {
   Badge,
@@ -48,8 +57,6 @@ import {
 } from "@/components/admin/ui";
 
 const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, "Category name is required.").max(100),
-  description: z.string().trim().max(500),
   internalNotes: z.string().trim().max(2_000),
 });
 
@@ -85,9 +92,13 @@ function CategoryRow({
     transition,
     isDragging,
   } = useSortable({ id: category.id });
-  const name = category.name[locale] || Object.values(category.name)[0] || "Untitled";
+  const { t } = useLocale();
+  const name =
+    category.name[locale] ||
+    Object.values(category.name)[0] ||
+    t("categories", "untitled");
   const description =
-    category.description[locale] || "No category description";
+    category.description[locale] || t("categories", "noDescription");
   const imageSource =
     category.imageUrl ||
     (category.imageFileId
@@ -107,7 +118,7 @@ function CategoryRow({
         ref={setActivatorNodeRef}
         type="button"
         className="admin-drag-handle"
-        aria-label={`Reorder ${name}. Use arrow keys while dragging.`}
+        aria-label={t("categories", "reorderHint", { name })}
         {...attributes}
         {...listeners}
       >
@@ -127,7 +138,11 @@ function CategoryRow({
           <small>{description}</small>
           <span className="admin-mobile-list-meta">
             <Badge tone="neutral">
-              {itemCount} {itemCount === 1 ? "item" : "items"}
+              {t(
+                "categories",
+                itemCount === 1 ? "itemCount" : "itemCountPlural",
+                { count: itemCount },
+              )}
             </Badge>
             <Badge tone={category.isVisible ? "success" : "neutral"}>
               {category.isVisible ? "Visible" : "Hidden"}
@@ -175,7 +190,10 @@ function CategoryRow({
 
 export default function CategoriesPage() {
   const { draft, updateDraft } = useAdminEditor();
-  const locale = draft.business.defaultLanguage;
+  const { t, locale: uiLocale } = useLocale();
+  // Content follows the interface language, so the field you see is the
+  // translation you are editing.
+  const locale = uiLocale;
   const categories = useMemo(
     () => [...draft.categories].sort((a, b) => a.sortOrder - b.sortOrder),
     [draft.categories],
@@ -201,24 +219,29 @@ export default function CategoriesPage() {
     formState: { errors },
   } = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
-    defaultValues: { name: "", description: "", internalNotes: "" },
+    defaultValues: { internalNotes: "" },
   });
+  const [name, setName] = useState<LocalizedValue>({});
+  const [description, setDescription] = useState<LocalizedValue>({});
+  const [nameError, setNameError] = useState<string | undefined>();
 
   const editing = categories.find((category) => category.id === editingId);
 
   function openNewCategory() {
-    reset({ name: "", description: "", internalNotes: "" });
+    reset({ internalNotes: "" });
+    setName({});
+    setDescription({});
+    setNameError(undefined);
     setImage({});
     setEditingId(null);
     setModalOpen(true);
   }
 
   function openCategoryEditor(category: DraftCategory) {
-    reset({
-      name: category.name[locale] ?? "",
-      description: category.description[locale] ?? "",
-      internalNotes: category.internalNotes ?? "",
-    });
+    reset({ internalNotes: category.internalNotes ?? "" });
+    setName(localizedValueFrom(category.name));
+    setDescription(localizedValueFrom(category.description));
+    setNameError(undefined);
     setImage({
       fileId: category.imageFileId,
       url: category.imageUrl,
@@ -228,6 +251,15 @@ export default function CategoriesPage() {
   }
 
   const saveCategory = handleSubmit((values) => {
+    // Badini is what every other language falls back to, so a category without
+    // it would render blank for anyone whose language is missing.
+    if (missingRequiredTranslation(name)) {
+      setNameError(t("categories", "badiniRequired"));
+      return;
+    }
+    setNameError(undefined);
+    const nextName = compactLocalizedValue(name);
+    const nextDescription = compactLocalizedValue(description);
     updateDraft((current) => {
       const existing = current.categories.find(
         (category) => category.id === editingId,
@@ -235,19 +267,16 @@ export default function CategoriesPage() {
       const nextCategory: DraftCategory = existing
         ? {
             ...existing,
-            name: { ...existing.name, [locale]: values.name },
-            description: {
-              ...existing.description,
-              [locale]: values.description,
-            },
+            name: nextName,
+            description: nextDescription,
             internalNotes: values.internalNotes || undefined,
             imageFileId: image.fileId ?? null,
             imageUrl: image.url ?? null,
           }
         : {
             id: crypto.randomUUID(),
-            name: { [locale]: values.name },
-            description: { [locale]: values.description },
+            name: nextName,
+            description: nextDescription,
             imageFileId: image.fileId ?? null,
             imageUrl: image.url ?? null,
             sortOrder: current.categories.length,
@@ -331,32 +360,31 @@ export default function CategoriesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Menu structure"
-        title="Categories"
-        description="Group related items so guests can scan the menu quickly. Drag rows or use the arrow controls to change their order."
+        eyebrow={t("categories", "eyebrow")}
+        title={t("categories", "title")}
+        description={t("categories", "description")}
         actions={
           <Button onClick={openNewCategory}>
             <Plus size={16} />
-            Add category
+            {t("categories", "add")}
           </Button>
         }
       />
 
-      <Callout tone="info" title="Ordering is accessible">
-        Drag with a pointer, press Space on a handle and use arrow keys, or use
-        each row’s move up and move down buttons.
+      <Callout tone="info" title={t("categories", "orderingTitle")}>
+        {t("categories", "orderingBody")}
       </Callout>
 
       <Panel padding={false} className="admin-list" style={{ marginTop: 14 }}>
         {categories.length === 0 ? (
           <EmptyState
             icon={<Layers3 size={22} />}
-            title="Create your first category"
-            description="Start with a simple section such as Hot Coffee, Breakfast, or Desserts."
+            title={t("categories", "emptyTitle")}
+            description={t("categories", "emptyBody")}
             action={
               <Button onClick={openNewCategory}>
                 <Plus size={15} />
-                Add category
+                {t("categories", "add")}
               </Button>
             }
           />
@@ -364,10 +392,12 @@ export default function CategoriesPage() {
           <>
             <div className="admin-list-header admin-category-grid">
               <span />
-              <span>Category</span>
-              <span>Items</span>
-              <span>Visibility</span>
-              <span style={{ textAlign: "right" }}>Actions</span>
+              <span>{t("categories", "colCategory")}</span>
+              <span>{t("categories", "colItems")}</span>
+              <span>{t("categories", "colVisibility")}</span>
+              <span style={{ textAlign: "end" }}>
+                {t("categories", "colActions")}
+              </span>
             </div>
             <DndContext
               sensors={sensors}
@@ -418,10 +448,9 @@ export default function CategoriesPage() {
             </DndContext>
             <div className="admin-pagination">
               <span>
-                {categories.length}{" "}
-                {categories.length === 1 ? "category" : "categories"}
+                {t("categories", "categoryCount", { count: categories.length })}
               </span>
-              <span>Draft order updates automatically</span>
+              <span>{t("categories", "orderAuto")}</span>
             </div>
           </>
         )}
@@ -429,44 +458,45 @@ export default function CategoriesPage() {
 
       <Dialog
         open={modalOpen}
-        title={editing ? "Edit category" : "Add category"}
-        description="Category names and descriptions are shown in the menu navigation."
+        title={
+          editing ? t("categories", "editTitle") : t("categories", "add")
+        }
+        description={t("categories", "dialogDesc")}
         onClose={() => setModalOpen(false)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t("common", "cancel")}
             </Button>
             <Button onClick={() => void saveCategory()}>
-              {editing ? "Save changes" : "Add category"}
+              {editing
+                ? t("categories", "saveChanges")
+                : t("categories", "add")}
             </Button>
           </>
         }
       >
         <form onSubmit={saveCategory} className="admin-section-stack" noValidate>
-          <Field label="Name" error={errors.name?.message}>
-            <input
-              className="admin-input"
-              placeholder="e.g. Hot Coffee"
-              autoFocus
-              aria-invalid={Boolean(errors.name)}
-              {...register("name")}
-            />
-          </Field>
-          <Field
-            label="Description"
-            hint="Optional"
-            error={errors.description?.message}
-          >
-            <textarea
-              className="admin-textarea"
-              placeholder="A short introduction to this section…"
-              {...register("description")}
-            />
-          </Field>
+          <LocalizedField
+            label={t("categories", "name")}
+            placeholder={t("categories", "namePlaceholder")}
+            locales={enabledContentLocales(draft.business.languages)}
+            value={name}
+            onChange={setName}
+            error={nameError}
+          />
+          <LocalizedField
+            label={t("categories", "descriptionLabel")}
+            placeholder={t("categories", "descriptionPlaceholder")}
+            locales={enabledContentLocales(draft.business.languages)}
+            value={description}
+            onChange={setDescription}
+            required={false}
+            multiline
+          />
           <ImageUploader
-            label="Category image"
-            description="Optional square image. JPEG, PNG, or WebP under 8 MB."
+            label={t("categories", "image")}
+            description={t("categories", "imageDesc")}
             value={image.url}
             fileId={image.fileId}
             kind="category"
@@ -474,13 +504,13 @@ export default function CategoriesPage() {
             onChange={setImage}
           />
           <Field
-            label="Internal notes"
-            hint="Never published"
+            label={t("categories", "internalNotes")}
+            hint={t("categories", "internalNotesHint")}
             error={errors.internalNotes?.message}
           >
             <textarea
               className="admin-textarea"
-              placeholder="Private reminder for the team…"
+              placeholder={t("categories", "internalNotesPlaceholder")}
               {...register("internalNotes")}
             />
           </Field>
@@ -489,19 +519,19 @@ export default function CategoriesPage() {
 
       <Dialog
         open={Boolean(deleteTarget)}
-        title={`Delete ${
-          deleteTarget
-            ? deleteTarget.name[locale] ||
-              Object.values(deleteTarget.name)[0] ||
-              "category"
-            : "category"
-        }?`}
-        description="This action changes your draft only. Your live menu remains unchanged until publish."
+        title={t("categories", "deleteConfirm", {
+          name:
+            (deleteTarget &&
+              (deleteTarget.name[locale] ||
+                Object.values(deleteTarget.name)[0])) ||
+            t("categories", "fallbackName"),
+        })}
+        description={t("categories", "deleteDesc")}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t("common", "cancel")}
             </Button>
             <Button
               variant="danger"
@@ -511,17 +541,19 @@ export default function CategoriesPage() {
               onClick={confirmDelete}
             >
               <Trash2 size={15} />
-              Delete category
+              {t("categories", "deleteTitle")}
             </Button>
           </>
         }
       >
         {deleteItemCount > 0 ? (
           <div className="admin-section-stack">
-            <Callout tone="warning" title="This category is not empty">
-              It contains {deleteItemCount}{" "}
-              {deleteItemCount === 1 ? "item" : "items"}. Choose what happens to
-              them before deleting the category.
+            <Callout tone="warning" title={t("categories", "notEmptyTitle")}>
+              {t(
+                "categories",
+                deleteItemCount === 1 ? "notEmptyBodyOne" : "notEmptyBody",
+                { count: deleteItemCount },
+              )}
             </Callout>
             <div className="admin-delete-options">
               <label className={deleteMode === "move" ? "is-selected" : ""}>
@@ -532,8 +564,8 @@ export default function CategoriesPage() {
                   onChange={() => setDeleteMode("move")}
                 />
                 <span>
-                  <strong>Move items to another category</strong>
-                  <small>Keeps every item and its settings.</small>
+                  <strong>{t("categories", "moveItems")}</strong>
+                  <small>{t("categories", "moveItemsDesc")}</small>
                 </span>
               </label>
               {deleteMode === "move" ? (
@@ -541,9 +573,9 @@ export default function CategoriesPage() {
                   className="admin-select"
                   value={moveTarget}
                   onChange={(event) => setMoveTarget(event.target.value)}
-                  aria-label="Destination category"
+                  aria-label={t("categories", "destination")}
                 >
-                  <option value="">Choose a category…</option>
+                  <option value="">{t("categories", "chooseCategory")}</option>
                   {categories
                     .filter((category) => category.id !== deleteTarget?.id)
                     .map((category) => (
@@ -562,15 +594,15 @@ export default function CategoriesPage() {
                   onChange={() => setDeleteMode("delete")}
                 />
                 <span>
-                  <strong>Delete the items too</strong>
-                  <small>This removes all linked items from the draft.</small>
+                  <strong>{t("categories", "deleteItems")}</strong>
+                  <small>{t("categories", "deleteItemsDesc")}</small>
                 </span>
               </label>
             </div>
           </div>
         ) : (
           <p className="admin-subtle">
-            The category is empty, so no menu items will be affected.
+            {t("categories", "emptyCategoryNote")}
           </p>
         )}
       </Dialog>

@@ -19,10 +19,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { intlLocale, useLocale } from "@/lib/i18n/context";
 import {
   Badge,
   Button,
   Callout,
+  IconButton,
   PageHeader,
   Panel,
   PanelHeader,
@@ -37,18 +39,18 @@ type PublishIssueView = {
 
 function issueDestination(path: string) {
   if (path.startsWith("business.theme")) {
-    return { title: "Review appearance", href: "/admin/appearance" };
+    return { key: "destAppearance", href: "/admin/appearance" } as const;
   }
   if (path.startsWith("business")) {
-    return { title: "Complete business profile", href: "/admin/business" };
+    return { key: "destBusiness", href: "/admin/business" } as const;
   }
   if (path.startsWith("categories")) {
-    return { title: "Fix category details", href: "/admin/categories" };
+    return { key: "destCategories", href: "/admin/categories" } as const;
   }
   if (path.startsWith("items")) {
-    return { title: "Fix menu item details", href: "/admin/items" };
+    return { key: "destItems", href: "/admin/items" } as const;
   }
-  return { title: "Review menu data", href: "/admin" };
+  return { key: "destMenu", href: "/admin" } as const;
 }
 
 export default function PublishPage() {
@@ -64,6 +66,11 @@ export default function PublishPage() {
     validateForPublish,
     publishDraft,
   } = useAdminEditor();
+  const { t, locale } = useLocale();
+  const longDateFormat = new Intl.DateTimeFormat(intlLocale(locale), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   const [result, setResult] = useState<
     | { state: "idle" }
     | { state: "success"; revision: number; publishedAt: string }
@@ -77,7 +84,7 @@ export default function PublishPage() {
       const destination = issueDestination(issue.path);
       return {
         key: `${issue.path}-${index}`,
-        title: destination.title,
+        title: t("publish", destination.key),
         description: issue.message,
         href: destination.href,
       };
@@ -85,16 +92,16 @@ export default function PublishPage() {
     if (!draft.categories.some((category) => category.isVisible)) {
       issues.push({
         key: "visible-category",
-        title: "Show at least one category",
-        description: "A public menu needs a visible category.",
+        title: t("publish", "issueCategory"),
+        description: t("publish", "issueCategoryDesc"),
         href: "/admin/categories",
       });
     }
     if (!draft.items.some((item) => item.isVisible)) {
       issues.push({
         key: "visible-item",
-        title: "Show at least one menu item",
-        description: "A public menu needs an item guests can see.",
+        title: t("publish", "issueItem"),
+        description: t("publish", "issueItemDesc"),
         href: "/admin/items",
       });
     }
@@ -103,12 +110,12 @@ export default function PublishPage() {
         key: "drive",
         title:
           driveStatus === "connected"
-            ? "Create Google Drive workspace"
-            : "Reconnect Google Drive",
+            ? t("publish", "issueDrive")
+            : t("publish", "issueDriveReconnect"),
         description:
           driveStatus === "connected"
-            ? "First-time setup creates the public menu folder."
-            : "Publishing needs permission to update the public menu folder.",
+            ? t("publish", "issueDriveSetupDesc")
+            : t("publish", "issueDriveReconnectDesc"),
         href: "/admin/settings",
       });
     }
@@ -121,6 +128,7 @@ export default function PublishPage() {
     driveConfigured,
     driveStatus,
     schemaIssues,
+    t,
   ]);
 
   const canPublish = issueViews.length === 0 && !publishing;
@@ -151,9 +159,7 @@ export default function PublishPage() {
       setFolderLinkCopied(true);
       window.setTimeout(() => setFolderLinkCopied(false), 1600);
     } catch {
-      toast.error(
-        "Clipboard access was blocked. Select and copy the folder link.",
-      );
+      toast.error(t("publish", "clipboardBlocked"));
     }
   }
 
@@ -161,9 +167,9 @@ export default function PublishPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Published"
-          title="Your menu is live"
-          description="The public menu folder was safely updated, and customers can now see your latest menu."
+          eyebrow={t("publish", "successEyebrow")}
+          title={t("publish", "successTitle")}
+          description={t("publish", "successDesc")}
         />
         <Panel className="admin-publish-success">
           <div>
@@ -185,32 +191,31 @@ export default function PublishPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.12 }}
             >
-              Revision {result.revision} published
+              {t("publish", "revisionPublished", { revision: result.revision })}
             </motion.h2>
             <p>
-              Published{" "}
-              {new Intl.DateTimeFormat("en", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }).format(new Date(result.publishedAt))}
-              . The public menu folder link did not change.
+              {t("publish", "publishedOn", {
+                date: longDateFormat.format(new Date(result.publishedAt)),
+              })}
             </p>
             <div className="admin-file-id-box">
               <span>
-                <small>Public menu folder link</small>
+                <small>{t("publish", "folderLink")}</small>
                 <code>
-                  {publishedFolderUrl || "Not created or configured yet"}
+                  {publishedFolderUrl || t("publish", "notConfigured")}
                 </code>
               </span>
-              <Button
-                variant="secondary"
-                size="small"
+              <IconButton
+                label={
+                  folderLinkCopied
+                    ? t("common", "copied")
+                    : t("publish", "copyFolderLink")
+                }
                 onClick={() => void copyFolderLink()}
                 disabled={!publishedFolderUrl}
               >
-                {folderLinkCopied ? <Check size={14} /> : <Copy size={14} />}
-                {folderLinkCopied ? "Copied" : "Copy folder link"}
-              </Button>
+                {folderLinkCopied ? <Check size={15} /> : <Copy size={15} />}
+              </IconButton>
             </div>
             <div className="admin-page-actions" style={{ justifyContent: "center" }}>
               <Link
@@ -219,10 +224,10 @@ export default function PublishPage() {
                 className="admin-button admin-button--primary"
               >
                 <Eye size={16} />
-                View live menu
+                {t("publish", "viewLiveMenu")}
               </Link>
               <Button variant="secondary" onClick={() => setResult({ state: "idle" })}>
-                Continue editing
+                {t("publish", "continueEditing")}
               </Button>
             </div>
           </div>
@@ -234,25 +239,27 @@ export default function PublishPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Publishing"
-        title="Review and publish"
-        description="Run a final safety check, then update the public menu folder. Your last valid menu stays live if anything fails."
+        eyebrow={t("publish", "eyebrow")}
+        title={t("publish", "title")}
+        description={t("publish", "description")}
         actions={
           publishedRevision ? (
             <Badge tone={hasUnpublishedChanges ? "warning" : "success"} dot>
-              {hasUnpublishedChanges ? "Unpublished changes" : "Published"}
+              {hasUnpublishedChanges
+                ? t("publish", "unpublishedChanges")
+                : t("publish", "published")}
             </Badge>
           ) : (
             <Badge tone="neutral" dot>
-              Never published
+              {t("publish", "neverPublished")}
             </Badge>
           )
         }
       />
 
       {result.state === "error" ? (
-        <Callout tone="danger" title="Publishing did not finish">
-          {result.message} Your previous live menu is still intact.
+        <Callout tone="danger" title={t("publish", "failedTitle")}>
+          {result.message} {t("publish", "failedSuffix")}
         </Callout>
       ) : null}
 
@@ -268,16 +275,16 @@ export default function PublishPage() {
             <h2>
               {publishedRevision
                 ? hasUnpublishedChanges
-                  ? "Ready to share your updates?"
-                  : "Your menu is already up to date"
-                : "Ready for your first publish?"}
+                  ? t("publish", "heroUpdates")
+                  : t("publish", "heroUpToDate")
+                : t("publish", "heroFirst")}
             </h2>
             <p>
-              Publishing sends {visibleCategories} visible{" "}
-              {visibleCategories === 1 ? "category" : "categories"} and{" "}
-              {visibleItems} visible {visibleItems === 1 ? "item" : "items"} to
-              the customer menu. {hiddenItems} hidden{" "}
-              {hiddenItems === 1 ? "item stays" : "items stay"} private.
+              {t("publish", "heroSummary", {
+                categories: visibleCategories,
+                items: visibleItems,
+                hidden: hiddenItems,
+              })}
             </p>
             <Button
               className="admin-publish-button"
@@ -287,43 +294,43 @@ export default function PublishPage() {
               {publishing ? (
                 <>
                   <RefreshCw size={16} className="admin-upload-spinner" />
-                  Publishing…
+                  {t("publish", "publishing")}
                 </>
               ) : (
                 <>
                   <Send size={16} />
-                  Publish menu
+                  {t("publish", "publishMenu")}
                 </>
               )}
             </Button>
             {!canPublish && !publishing ? (
               <span className="admin-subtle" style={{ marginTop: 10 }}>
-                Resolve the checks listed beside this panel to continue.
+                {t("publish", "resolveChecks")}
               </span>
             ) : null}
           </Panel>
 
           <Panel>
             <PanelHeader
-              title="What publishing does"
-              description="A predictable, failure-safe update to your customer menu."
+              title={t("publish", "whatItDoes")}
+              description={t("publish", "whatItDoesDesc")}
             />
             <div className="admin-publish-process">
               {[
                 {
                   icon: ShieldCheck,
-                  title: "Validates the complete draft",
-                  copy: "Checks relationships, prices, translations, links, and image references.",
+                  title: t("publish", "stepValidate"),
+                  copy: t("publish", "stepValidateCopy"),
                 },
                 {
                   icon: FileArchive,
-                  title: "Removes private information",
-                  copy: "Builds published-menu.json from an explicit allowlist, so hidden content and administrator details stay private.",
+                  title: t("publish", "stepPrivate"),
+                  copy: t("publish", "stepPrivateCopy"),
                 },
                 {
                   icon: CloudUpload,
-                  title: "Updates the stable public files",
-                  copy: "published-menu.json is replaced in place and manifest.json is refreshed so readers can verify the folder.",
+                  title: t("publish", "stepUpdate"),
+                  copy: t("publish", "stepUpdateCopy"),
                 },
               ].map(({ icon: Icon, title, copy }) => (
                 <div className="admin-publish-process__item" key={title}>
@@ -342,17 +349,19 @@ export default function PublishPage() {
 
         <aside
           className="admin-section-stack"
-          aria-label="Pre-publish checks"
+          aria-label={t("publish", "checksAside")}
         >
           <Panel>
             <PanelHeader
-              title="Pre-publish checks"
+              title={t("publish", "checksTitle")}
               action={
                 issueViews.length ? (
-                  <Badge tone="danger">{issueViews.length} to fix</Badge>
+                  <Badge tone="danger">
+                    {t("publish", "toFix", { count: issueViews.length })}
+                  </Badge>
                 ) : (
                   <Badge tone="success">
-                    <Check size={12} /> All passed
+                    <Check size={12} /> {t("publish", "allPassed")}
                   </Badge>
                 )
               }
@@ -378,10 +387,10 @@ export default function PublishPage() {
               ) : (
                 <>
                   {[
-                    ["Business profile", "Required identity fields are valid."],
-                    ["Menu structure", "Categories and item links are valid."],
-                    ["Privacy", "Hidden and private fields will be removed."],
-                    ["Google Drive", "Public menu folder is ready to update."],
+                    [t("publish", "okBusiness"), t("publish", "okBusinessDesc")],
+                    [t("publish", "okStructure"), t("publish", "okStructureDesc")],
+                    [t("publish", "okPrivacy"), t("publish", "okPrivacyDesc")],
+                    [t("publish", "okDrive"), t("publish", "okDriveDesc")],
                   ].map(([title, description]) => (
                     <div className="admin-validation-item" key={title}>
                       <span>
@@ -400,42 +409,49 @@ export default function PublishPage() {
           </Panel>
 
           <Panel>
-            <PanelHeader title="Current live version" />
+            <PanelHeader title={t("publish", "currentVersion")} />
             <div className="admin-live-version">
               <div>
-                <strong>{publishedRevision ? `Revision ${publishedRevision}` : "Not published"}</strong>
+                <strong>
+                  {publishedRevision
+                    ? t("publish", "revisionN", { revision: publishedRevision })
+                    : t("publish", "notPublished")}
+                </strong>
                 <Badge tone={publishedRevision ? "success" : "neutral"}>
-                  {publishedRevision ? "Live" : "Draft only"}
+                  {publishedRevision
+                    ? t("publish", "live")
+                    : t("publish", "draftOnly")}
                 </Badge>
               </div>
               <p>
                 {lastPublishedAt
-                  ? `Published ${new Intl.DateTimeFormat("en", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }).format(lastPublishedAt)}`
-                  : "Publish once to create the customer-facing version."}
+                  ? t("publish", "publishedOn", {
+                      date: longDateFormat.format(lastPublishedAt),
+                    })
+                  : t("publish", "publishOnce")}
               </p>
               <div className="admin-file-id-box">
                 <span>
-                  <small>Public menu folder link</small>
+                  <small>{t("publish", "folderLink")}</small>
                   <code>
-                    {publishedFolderUrl || "Not created or configured yet"}
+                    {publishedFolderUrl || t("publish", "notConfigured")}
                   </code>
                 </span>
-                <Button
-                  variant="secondary"
-                  size="small"
-                  onClick={() => void copyFolderLink()}
-                  disabled={!publishedFolderUrl}
-                >
-                  {folderLinkCopied ? <Check size={14} /> : <Copy size={14} />}
-                  {folderLinkCopied ? "Copied" : "Copy folder link"}
-                </Button>
+                <IconButton
+                label={
+                  folderLinkCopied
+                    ? t("common", "copied")
+                    : t("publish", "copyFolderLink")
+                }
+                onClick={() => void copyFolderLink()}
+                disabled={!publishedFolderUrl}
+              >
+                {folderLinkCopied ? <Check size={15} /> : <Copy size={15} />}
+              </IconButton>
               </div>
               {publishedRevision ? (
                 <Link href="/" target="_blank">
-                  Open live menu <ArrowRight size={13} />
+                  {t("publish", "openLiveMenu")} <ArrowRight size={13} />
                 </Link>
               ) : null}
             </div>

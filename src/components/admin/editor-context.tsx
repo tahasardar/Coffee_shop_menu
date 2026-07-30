@@ -15,6 +15,7 @@ import { mockDraftMenu } from "@/lib/menu/mock-data";
 import { draftMenuSchema, publicMenuSchema } from "@/lib/menu/schemas";
 import { sanitizeForPublish } from "@/lib/menu/sanitize";
 import { migrateUntouchedLegacyDemoDraft } from "@/lib/menu/legacy-draft-migration";
+import { useLocale } from "@/lib/i18n/context";
 
 export type SaveState = "saved" | "unsaved" | "saving" | "error";
 export type DriveStatus = "connected" | "checking" | "disconnected";
@@ -135,6 +136,16 @@ async function saveDraftRemotely(
     );
   }
   return nextEtag;
+}
+
+function AdminBootScreen() {
+  const { t } = useLocale();
+  return (
+    <div className="admin-app admin-boot" role="status" aria-live="polite">
+      <span className="admin-boot__mark" aria-hidden="true" />
+      <span>{t("boot", "opening")}</span>
+    </div>
+  );
 }
 
 export function AdminEditorProvider({
@@ -780,12 +791,7 @@ export function AdminEditorProvider({
   );
 
   if (!hydrated) {
-    return (
-      <div className="admin-app admin-boot" role="status" aria-live="polite">
-        <span className="admin-boot__mark" aria-hidden="true" />
-        <span>Opening your menu workspace…</span>
-      </div>
-    );
+    return <AdminBootScreen />;
   }
 
   return (

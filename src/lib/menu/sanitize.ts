@@ -47,6 +47,8 @@ function sanitizeContacts(
   const website = sanitizePublicUrl(contacts.website);
   const instagram = sanitizePublicUrl(contacts.instagram);
   const facebook = sanitizePublicUrl(contacts.facebook);
+  const snapchat = sanitizePublicUrl(contacts.snapchat);
+  const tiktok = sanitizePublicUrl(contacts.tiktok);
 
   return {
     ...(optionalText(contacts.phone)
@@ -61,6 +63,8 @@ function sanitizeContacts(
     ...(website ? { website } : {}),
     ...(instagram ? { instagram } : {}),
     ...(facebook ? { facebook } : {}),
+    ...(snapchat ? { snapchat } : {}),
+    ...(tiktok ? { tiktok } : {}),
   };
 }
 

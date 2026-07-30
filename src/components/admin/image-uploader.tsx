@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera, ImageIcon, LoaderCircle, UploadCloud, X } from "lucide-react";
+import { useLocale } from "@/lib/i18n/context";
 import { useRef, useState } from "react";
 import { Button, IconButton } from "./ui";
 
@@ -77,6 +78,8 @@ export function ImageUploader({
   onChange: (image: { fileId?: string | null; url?: string | null }) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const { t } = useLocale();
   const [temporaryPreview, setTemporaryPreview] = useState<{
     url: string;
     baseline: string;
@@ -164,6 +167,7 @@ export function ImageUploader({
       window.clearInterval(timer);
       URL.revokeObjectURL(objectUrl);
       if (inputRef.current) inputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
   }
 
@@ -201,6 +205,24 @@ export function ImageUploader({
             if (file) void upload(file);
           }}
         />
+        {/*
+          A second input carrying `capture`, because the attribute makes a
+          phone open the camera directly and drop the gallery option — useful
+          as a deliberate "take a photo" action, wrong as the only way to pick
+          an image. Desktop browsers ignore `capture` and fall back to the file
+          picker, so the control is only offered on coarse-pointer devices.
+        */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void upload(file);
+          }}
+        />
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
           <Button
             size="small"
@@ -209,11 +231,21 @@ export function ImageUploader({
             disabled={progress > 0}
           >
             <UploadCloud size={14} />
-          {preview ? "Replace" : "Upload"}
+            {preview ? t("images", "replace") : t("images", "upload")}
+          </Button>
+          <Button
+            className="admin-camera-button"
+            size="small"
+            variant="secondary"
+            onClick={() => cameraInputRef.current?.click()}
+            disabled={progress > 0}
+          >
+            <Camera size={14} />
+            {t("images", "takePhoto")}
           </Button>
           {value || fileId ? (
             <IconButton
-              label={`Remove ${label.toLowerCase()}`}
+              label={t("images", "remove", { label: label.toLowerCase() })}
               onClick={() => {
                 setTemporaryPreview(null);
                 onChange({ fileId: null, url: null });

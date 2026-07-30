@@ -13,6 +13,17 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import {
+  compactLocalizedValue,
+  enabledContentLocales,
+  LocalizedField,
+  localizedValueFrom,
+  missingRequiredTranslation,
+  REQUIRED_CONTENT_LOCALE,
+  type LocalizedValue,
+} from "@/components/admin/localized-field";
+import { useLocale } from "@/lib/i18n/context";
+import { localeList } from "@/lib/i18n/locales";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import {
   Badge,
@@ -43,6 +54,8 @@ const businessFormSchema = z.object({
   website: optionalUrl,
   instagram: optionalUrl,
   facebook: optionalUrl,
+  snapchat: optionalUrl,
+  tiktok: optionalUrl,
   address: z.string().trim().max(500),
   googleMapsUrl: optionalUrl,
   timezone: z.string().trim().min(1, "Choose a timezone."),
@@ -58,15 +71,25 @@ const businessFormSchema = z.object({
 
 type BusinessFormValues = z.infer<typeof businessFormSchema>;
 
-const weekdayNames = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
+const weekdayKeys = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+] as const;
+
+/** Legacy drafts wrote plain "ku" before the app settled on the Badini tag. */
+function normalizeMenuLanguages(codes: readonly string[]): string[] {
+  const normalized = new Set(
+    codes.map((code) => (code === "ku" ? "kmr" : code)),
+  );
+  // Badini cannot be switched off: it is the fallback for every other language.
+  normalized.add(REQUIRED_CONTENT_LOCALE);
+  return Array.from(normalized);
+}
 
 function emptyToUndefined(value: string) {
   return value.trim() || undefined;
@@ -75,9 +98,13 @@ function emptyToUndefined(value: string) {
 export default function BusinessPage() {
   const { draft, updateDraft } = useAdminEditor();
   const business = draft.business;
-  const locale = business.defaultLanguage;
+  const { t, locale: uiLocale } = useLocale();
+  // Content follows the interface language (see other admin pages).
+  const locale = uiLocale;
+  const weekdayName = (day: number) =>
+    t("weekdays", weekdayKeys[day] ?? "sunday");
   const [hours, setHours] = useState(() =>
-    weekdayNames.map((_, day) => {
+    weekdayKeys.map((_, day) => {
       const existing = business.openingHours.find((entry) => entry.day === day);
       return (
         existing ?? {
@@ -88,8 +115,20 @@ export default function BusinessPage() {
       );
     }),
   );
-  const [languages, setLanguages] = useState(business.languages);
+  const [languages, setLanguages] = useState(() =>
+    normalizeMenuLanguages(business.languages),
+  );
   const [auxiliaryDirty, setAuxiliaryDirty] = useState(false);
+  const [name, setName] = useState<LocalizedValue>(() =>
+    localizedValueFrom(business.name),
+  );
+  const [shortDescription, setShortDescription] = useState<LocalizedValue>(
+    () => localizedValueFrom(business.shortDescription),
+  );
+  const [about, setAbout] = useState<LocalizedValue>(() =>
+    localizedValueFrom(business.about),
+  );
+  const [nameError, setNameError] = useState<string | undefined>();
 
   const {
     register,
@@ -99,15 +138,14 @@ export default function BusinessPage() {
   } = useForm<BusinessFormValues>({
     resolver: zodResolver(businessFormSchema),
     defaultValues: {
-      name: business.name[locale] ?? "",
-      shortDescription: business.shortDescription[locale] ?? "",
-      about: business.about[locale] ?? "",
       phone: business.contacts.phone ?? "",
       whatsapp: business.contacts.whatsapp ?? "",
       email: business.contacts.email ?? "",
       website: business.contacts.website ?? "",
       instagram: business.contacts.instagram ?? "",
       facebook: business.contacts.facebook ?? "",
+      snapchat: business.contacts.snapchat ?? "",
+      tiktok: business.contacts.tiktok ?? "",
       address: business.address.displayText ?? "",
       googleMapsUrl: business.address.googleMapsUrl ?? "",
       timezone: business.timezone,
@@ -119,17 +157,21 @@ export default function BusinessPage() {
   });
 
   const saveProfile = handleSubmit((values) => {
+    // Badini is the fallback every other language resolves to, so a profile
+    // without it would render blank for anyone whose language is missing.
+    if (missingRequiredTranslation(name)) {
+      setNameError(t("categories", "badiniRequired"));
+      return;
+    }
+    setNameError(undefined);
     updateDraft((current) => ({
       ...current,
       updatedAt: new Date().toISOString(),
       business: {
         ...current.business,
-        name: { ...current.business.name, [locale]: values.name },
-        shortDescription: {
-          ...current.business.shortDescription,
-          [locale]: values.shortDescription,
-        },
-        about: { ...current.business.about, [locale]: values.about },
+        name: compactLocalizedValue(name),
+        shortDescription: compactLocalizedValue(shortDescription),
+        about: compactLocalizedValue(about),
         contacts: {
           phone: emptyToUndefined(values.phone),
           whatsapp: emptyToUndefined(values.whatsapp),
@@ -137,6 +179,8 @@ export default function BusinessPage() {
           website: emptyToUndefined(values.website),
           instagram: emptyToUndefined(values.instagram),
           facebook: emptyToUndefined(values.facebook),
+          snapchat: emptyToUndefined(values.snapchat),
+          tiktok: emptyToUndefined(values.tiktok),
         },
         address: {
           displayText: emptyToUndefined(values.address),
@@ -150,7 +194,10 @@ export default function BusinessPage() {
           decimalDigits: values.decimalDigits,
         },
         openingHours: hours,
-        languages: Array.from(new Set([business.defaultLanguage, ...languages])),
+        defaultLanguage: REQUIRED_CONTENT_LOCALE,
+        languages: Array.from(
+          new Set([REQUIRED_CONTENT_LOCALE, ...languages]),
+        ),
       },
     }));
     reset(values);
@@ -176,13 +223,13 @@ export default function BusinessPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Business"
-        title="Business profile"
-        description="Shape the information customers see at the top and bottom of your menu. Blank contact fields stay hidden."
+        eyebrow={t("business", "eyebrow")}
+        title={t("business", "title")}
+        description={t("business", "description")}
         actions={
           <Button onClick={() => void saveProfile()} disabled={isSubmitting}>
             <Save size={16} />
-            {isSubmitting ? "Saving…" : "Save profile"}
+            {isSubmitting ? t("business", "saving") : t("business", "save")}
           </Button>
         }
       />
@@ -192,53 +239,57 @@ export default function BusinessPage() {
           <div className="admin-section-stack">
             <Panel>
               <PanelHeader
-                title="Brand identity"
-                description={`Editing the ${locale.toUpperCase()} version of your public profile.`}
-                action={<Badge tone="brand">{locale.toUpperCase()}</Badge>}
+                title={t("business", "brandIdentity")}
+                description={t("business", "brandIdentityAllLangs")}
               />
               <div className="admin-form-grid">
-                <Field
-                  label="Business name"
-                  error={errors.name?.message}
-                  className="admin-field--full"
-                >
-                  <input
-                    className="admin-input"
-                    placeholder="e.g. Ember & Oak Café"
-                    aria-invalid={Boolean(errors.name)}
-                    {...register("name")}
+                <div className="admin-field--full">
+                  <LocalizedField
+                    label={t("business", "name")}
+                    placeholder={t("business", "namePlaceholder")}
+                    locales={enabledContentLocales(languages)}
+                    value={name}
+                    onChange={(next) => {
+                      setAuxiliaryDirty(true);
+                      setName(next);
+                    }}
+                    error={nameError}
                   />
-                </Field>
-                <Field
-                  label="Short description"
-                  hint="Shown in the hero"
-                  error={errors.shortDescription?.message}
-                  className="admin-field--full"
-                >
-                  <input
-                    className="admin-input"
-                    placeholder="Specialty coffee, slow mornings, warm company."
-                    {...register("shortDescription")}
+                </div>
+                <div className="admin-field--full">
+                  <LocalizedField
+                    label={t("business", "shortDescription")}
+                    hint={t("business", "shortDescriptionHint")}
+                    placeholder={t("business", "shortDescriptionPlaceholder")}
+                    locales={enabledContentLocales(languages)}
+                    value={shortDescription}
+                    onChange={(next) => {
+                      setAuxiliaryDirty(true);
+                      setShortDescription(next);
+                    }}
+                    required={false}
                   />
-                </Field>
-                <Field
-                  label="About"
-                  hint="Optional"
-                  error={errors.about?.message}
-                  className="admin-field--full"
-                >
-                  <textarea
-                    className="admin-textarea"
-                    placeholder="Tell guests what makes your place special…"
-                    {...register("about")}
+                </div>
+                <div className="admin-field--full">
+                  <LocalizedField
+                    label={t("business", "about")}
+                    placeholder={t("business", "aboutPlaceholder")}
+                    locales={enabledContentLocales(languages)}
+                    value={about}
+                    onChange={(next) => {
+                      setAuxiliaryDirty(true);
+                      setAbout(next);
+                    }}
+                    required={false}
+                    multiline
                   />
-                </Field>
+                </div>
               </div>
               <hr className="admin-divider" />
               <div className="admin-section-stack">
                 <ImageUploader
-                  label="Logo"
-                  description="Square image, at least 400 × 400 px. JPEG, PNG, or WebP."
+                  label={t("business", "logo")}
+                  description={t("business", "logoDesc")}
                   kind="logo"
                   square
                   value={business.logoUrl}
@@ -246,8 +297,8 @@ export default function BusinessPage() {
                   onChange={(image) => updateImage("logo", image)}
                 />
                 <ImageUploader
-                  label="Cover image"
-                  description="Landscape image, ideally 1600 × 900 px and under 8 MB."
+                  label={t("business", "cover")}
+                  description={t("business", "coverDesc")}
                   kind="cover"
                   value={business.coverUrl}
                   fileId={business.coverFileId}
@@ -258,11 +309,11 @@ export default function BusinessPage() {
 
             <Panel>
               <PanelHeader
-                title="Contact and location"
-                description="Only completed fields become customer-facing actions."
+                title={t("business", "contactTitle")}
+                description={t("business", "contactDesc")}
               />
               <div className="admin-form-grid">
-                <Field label="Phone number" error={errors.phone?.message}>
+                <Field label={t("business", "phone")} error={errors.phone?.message}>
                   <input
                     className="admin-input"
                     inputMode="tel"
@@ -270,7 +321,7 @@ export default function BusinessPage() {
                     {...register("phone")}
                   />
                 </Field>
-                <Field label="WhatsApp number" error={errors.whatsapp?.message}>
+                <Field label={t("business", "whatsapp")} error={errors.whatsapp?.message}>
                   <input
                     className="admin-input"
                     inputMode="tel"
@@ -278,7 +329,7 @@ export default function BusinessPage() {
                     {...register("whatsapp")}
                   />
                 </Field>
-                <Field label="Email" error={errors.email?.message}>
+                <Field label={t("business", "email")} error={errors.email?.message}>
                   <input
                     className="admin-input"
                     type="email"
@@ -287,7 +338,7 @@ export default function BusinessPage() {
                     {...register("email")}
                   />
                 </Field>
-                <Field label="Website" error={errors.website?.message}>
+                <Field label={t("business", "website")} error={errors.website?.message}>
                   <input
                     className="admin-input"
                     type="url"
@@ -296,7 +347,7 @@ export default function BusinessPage() {
                     {...register("website")}
                   />
                 </Field>
-                <Field label="Instagram" error={errors.instagram?.message}>
+                <Field label={t("business", "instagram")} error={errors.instagram?.message}>
                   <input
                     className="admin-input"
                     type="url"
@@ -304,7 +355,7 @@ export default function BusinessPage() {
                     {...register("instagram")}
                   />
                 </Field>
-                <Field label="Facebook" error={errors.facebook?.message}>
+                <Field label={t("business", "facebook")} error={errors.facebook?.message}>
                   <input
                     className="admin-input"
                     type="url"
@@ -313,18 +364,37 @@ export default function BusinessPage() {
                   />
                 </Field>
                 <Field
-                  label="Address"
+                  label={t("business", "snapchat")}
+                  error={errors.snapchat?.message}
+                >
+                  <input
+                    className="admin-input"
+                    type="url"
+                    placeholder="https://snapchat.com/add/…"
+                    {...register("snapchat")}
+                  />
+                </Field>
+                <Field label={t("business", "tiktok")} error={errors.tiktok?.message}>
+                  <input
+                    className="admin-input"
+                    type="url"
+                    placeholder="https://tiktok.com/@…"
+                    {...register("tiktok")}
+                  />
+                </Field>
+                <Field
+                  label={t("business", "address")}
                   error={errors.address?.message}
                   className="admin-field--full"
                 >
                   <textarea
                     className="admin-textarea"
-                    placeholder="Street, neighborhood, city"
+                    placeholder={t("business", "addressPlaceholder")}
                     {...register("address")}
                   />
                 </Field>
                 <Field
-                  label="Google Maps link"
+                  label={t("business", "mapsLink")}
                   error={errors.googleMapsUrl?.message}
                   className="admin-field--full"
                 >
@@ -340,8 +410,8 @@ export default function BusinessPage() {
 
             <Panel>
               <PanelHeader
-                title="Opening hours"
-                description="Times use your business timezone and may run past midnight."
+                title={t("business", "hoursTitle")}
+                description={t("business", "hoursDesc")}
               />
               <div className="admin-hours">
                 {hours.map((entry, index) => {
@@ -351,7 +421,7 @@ export default function BusinessPage() {
                   };
                   return (
                     <div className="admin-hours-row" key={entry.day}>
-                      <strong>{weekdayNames[entry.day]}</strong>
+                      <strong>{weekdayName(entry.day)}</strong>
                       <label className="admin-hours-closed">
                         <input
                           type="checkbox"
@@ -373,17 +443,21 @@ export default function BusinessPage() {
                             )
                           }}
                         />
-                        Closed
+                        {t("business", "closed")}
                       </label>
                       {entry.isClosed ? (
-                        <span className="admin-hours-row__closed">Closed all day</span>
+                        <span className="admin-hours-row__closed">
+                          {t("business", "closedAllDay")}
+                        </span>
                       ) : (
                         <div className="admin-hours-times">
                           <input
                             className="admin-input"
                             type="time"
                             value={period.opens}
-                            aria-label={`${weekdayNames[entry.day]} opening time`}
+                            aria-label={t("business", "openingTime", {
+                              day: weekdayName(entry.day),
+                            })}
                             onChange={(event) => {
                               setAuxiliaryDirty(true);
                               setHours((current) =>
@@ -400,12 +474,14 @@ export default function BusinessPage() {
                               )
                             }}
                           />
-                          <span>to</span>
+                          <span>{t("business", "to")}</span>
                           <input
                             className="admin-input"
                             type="time"
                             value={period.closes}
-                            aria-label={`${weekdayNames[entry.day]} closing time`}
+                            aria-label={t("business", "closingTime", {
+                              day: weekdayName(entry.day),
+                            })}
                             onChange={(event) => {
                               setAuxiliaryDirty(true);
                               setHours((current) =>
@@ -433,15 +509,15 @@ export default function BusinessPage() {
 
           <aside
             className="admin-section-stack"
-            aria-label="Locale and currency settings"
+            aria-label={t("business", "localeAside")}
           >
             <Panel>
               <PanelHeader
-                title="Locale and currency"
-                description="Prices are stored safely in minor units."
+                title={t("business", "localeTitle")}
+                description={t("business", "localeDesc")}
               />
               <div className="admin-form-grid" style={{ gridTemplateColumns: "1fr" }}>
-                <Field label="Business timezone" error={errors.timezone?.message}>
+                <Field label={t("business", "timezone")} error={errors.timezone?.message}>
                   <select className="admin-select" {...register("timezone")}>
                     <option value="Asia/Baghdad">Asia/Baghdad (GMT+3)</option>
                     <option value="Asia/Dubai">Asia/Dubai (GMT+4)</option>
@@ -451,7 +527,7 @@ export default function BusinessPage() {
                   </select>
                 </Field>
                 <Field
-                  label="Currency code"
+                  label={t("business", "currencyCode")}
                   error={errors.currencyCode?.message}
                 >
                   <input
@@ -462,7 +538,7 @@ export default function BusinessPage() {
                   />
                 </Field>
                 <Field
-                  label="Currency symbol"
+                  label={t("business", "currencySymbol")}
                   error={errors.currencySymbol?.message}
                 >
                   <input
@@ -472,26 +548,26 @@ export default function BusinessPage() {
                   />
                 </Field>
                 <Field
-                  label="Symbol position"
+                  label={t("business", "symbolPosition")}
                   error={errors.currencyPosition?.message}
                 >
                   <select className="admin-select" {...register("currencyPosition")}>
-                    <option value="after">After price — 5,000 د.ع</option>
-                    <option value="before">Before price — $5.00</option>
+                    <option value="after">{t("business", "afterPrice")}</option>
+                    <option value="before">{t("business", "beforePrice")}</option>
                   </select>
                 </Field>
                 <Field
-                  label="Decimal digits"
-                  hint="IQD uses 0"
+                  label={t("business", "decimalDigits")}
+                  hint={t("business", "decimalHint")}
                   error={errors.decimalDigits?.message}
                 >
                   <select
                     className="admin-select"
                     {...register("decimalDigits", { valueAsNumber: true })}
                   >
-                    <option value={0}>0 — whole units</option>
-                    <option value={2}>2 — cents/fils</option>
-                    <option value={3}>3 — thousandths</option>
+                    <option value={0}>{t("business", "decimalWhole")}</option>
+                    <option value={2}>{t("business", "decimalCents")}</option>
+                    <option value={3}>{t("business", "decimalThousandths")}</option>
                   </select>
                 </Field>
               </div>
@@ -499,19 +575,15 @@ export default function BusinessPage() {
 
             <Panel>
               <PanelHeader
-                title="Menu languages"
-                description="Customers can switch between enabled translations."
+                title={t("business", "menuLanguages")}
+                description={t("business", "menuLanguagesDesc")}
               />
               <div className="admin-language-list">
-                {[
-                  { code: "en", name: "English", direction: "LTR" },
-                  { code: "ar", name: "Arabic", direction: "RTL" },
-                  { code: "ku", name: "Kurdish", direction: "RTL" },
-                ].map((language) => (
+                {localeList.map((language) => (
                   <Toggle
                     key={language.code}
                     checked={languages.includes(language.code)}
-                    disabled={language.code === business.defaultLanguage}
+                    disabled={language.code === REQUIRED_CONTENT_LOCALE}
                     onChange={(checked) => {
                       setAuxiliaryDirty(true);
                       setLanguages((current) =>
@@ -520,46 +592,45 @@ export default function BusinessPage() {
                           : current.filter((code) => code !== language.code),
                       )
                     }}
-                    label={language.name}
-                    description={`${language.code.toUpperCase()} · ${language.direction}${language.code === business.defaultLanguage ? " · Default" : ""}`}
+                    label={language.nativeName}
+                    description={`${language.code.toUpperCase()} · ${language.dir.toUpperCase()}${language.code === REQUIRED_CONTENT_LOCALE ? ` · ${t("business", "defaultLanguage")}` : ""}`}
                   />
                 ))}
               </div>
-              <Callout tone="info" title="Translation-ready">
-                Names and descriptions keep one value per language without duplicating
-                price or availability data.
+              <Callout tone="info" title={t("business", "translationReady")}>
+                {t("business", "translationReadyBody")}
               </Callout>
             </Panel>
 
             <Panel>
-              <PanelHeader title="Profile health" />
+              <PanelHeader title={t("business", "health")} />
               <div className="admin-profile-health">
                 {[
                   {
                     icon: Store,
-                    label: "Identity",
+                    label: t("business", "healthIdentity"),
                     complete: Boolean(business.name[locale]),
                   },
                   {
                     icon: Phone,
-                    label: "Contact",
+                    label: t("business", "healthContact"),
                     complete: Boolean(
                       business.contacts.phone || business.contacts.email,
                     ),
                   },
                   {
                     icon: MapPin,
-                    label: "Location",
+                    label: t("business", "healthLocation"),
                     complete: Boolean(business.address.displayText),
                   },
                   {
                     icon: Globe2,
-                    label: "Locale",
+                    label: t("business", "healthLocale"),
                     complete: Boolean(business.timezone && business.currency.code),
                   },
                   {
                     icon: Languages,
-                    label: "Languages",
+                    label: t("business", "healthLanguages"),
                     complete: languages.length > 0,
                   },
                 ].map(({ icon: Icon, label, complete }) => (
@@ -567,7 +638,7 @@ export default function BusinessPage() {
                     <Icon size={15} />
                     <span>{label}</span>
                     <Badge tone={complete ? "success" : "warning"}>
-                      {complete ? "Ready" : "Add info"}
+                      {complete ? t("business", "ready") : t("business", "addInfo")}
                     </Badge>
                   </div>
                 ))}
@@ -579,15 +650,15 @@ export default function BusinessPage() {
         <div className="admin-sticky-save">
           <span>
             {isDirty || auxiliaryDirty
-              ? "You have unsaved profile changes."
-              : "Profile fields are up to date."}
+              ? t("business", "unsavedChanges")
+              : t("business", "upToDate")}
           </span>
           <Button
             type="submit"
             disabled={isSubmitting || (!isDirty && !auxiliaryDirty)}
           >
             <Save size={15} />
-            Save profile
+            {t("business", "save")}
           </Button>
         </div>
       </form>

@@ -2,6 +2,12 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 
+import {
+  DEFAULT_LOCALE,
+  localeBootstrapScript,
+  locales,
+} from "@/lib/i18n/locales";
+
 import "./globals.css";
 
 const rabar = localFont({
@@ -37,9 +43,20 @@ export default function RootLayout({
     <html
       className={rabar.variable}
       data-scroll-behavior="smooth"
-      lang="en"
+      lang={locales[DEFAULT_LOCALE].htmlLang}
+      dir={locales[DEFAULT_LOCALE].dir}
       suppressHydrationWarning
     >
+      <head>
+        {/*
+          Applies the saved locale to <html> before first paint. Without it a
+          reader whose language differs from the default would see one frame of
+          the wrong text direction on every navigation.
+        */}
+        <script
+          dangerouslySetInnerHTML={{ __html: localeBootstrapScript() }}
+        />
+      </head>
       <body>
         {children}
         <Toaster

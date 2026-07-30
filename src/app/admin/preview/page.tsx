@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { PublicMenuExperience } from "@/components/public/menu-experience";
 import { sanitizeMenuForPublic } from "@/lib/menu/sanitize";
 import { useAdminEditor } from "@/components/admin/editor-context";
+import { useLocale } from "@/lib/i18n/context";
 import {
   Badge,
   Callout,
@@ -18,6 +19,7 @@ type Device = "desktop" | "tablet" | "mobile";
 
 export default function PreviewPage() {
   const { draft, publishedRevision, hasUnpublishedChanges } = useAdminEditor();
+  const { t } = useLocale();
   const [device, setDevice] = useState<Device>("desktop");
   const previewMenu = useMemo(() => {
     const sanitized = sanitizeMenuForPublic(draft, {
@@ -69,20 +71,22 @@ export default function PreviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Draft preview"
-        title="See what guests will see"
-        description="This preview uses the exact public menu component with your private draft sanitized the same way as publishing."
+        eyebrow={t("preview", "eyebrow")}
+        title={t("preview", "title")}
+        description={t("preview", "description")}
         actions={
           <>
             <Badge tone={hasUnpublishedChanges ? "warning" : "success"} dot>
-              {hasUnpublishedChanges ? "Draft changes" : "Matches live"}
+              {hasUnpublishedChanges
+                ? t("preview", "draftChanges")
+                : t("preview", "matchesLive")}
             </Badge>
             <Link
               href="/admin/publish"
               className="admin-button admin-button--primary"
             >
               <Send size={16} />
-              Review & publish
+              {t("preview", "reviewPublish")}
             </Link>
           </>
         }
@@ -91,21 +95,21 @@ export default function PreviewPage() {
       <div className="admin-preview-toolbar">
         <SegmentedControl
           value={device}
-          label="Preview device size"
+          label={t("preview", "deviceSize")}
           options={[
             {
               value: "desktop",
-              label: "Desktop",
+              label: t("preview", "desktop"),
               icon: <Monitor size={14} />,
             },
             {
               value: "tablet",
-              label: "Tablet",
+              label: t("preview", "tablet"),
               icon: <Tablet size={14} />,
             },
             {
               value: "mobile",
-              label: "Mobile",
+              label: t("preview", "mobile"),
               icon: <Smartphone size={14} />,
             },
           ]}
@@ -113,16 +117,15 @@ export default function PreviewPage() {
         />
         <span className="admin-subtle">
           {device === "desktop"
-            ? "Responsive width"
+            ? t("preview", "responsiveWidth")
             : device === "tablet"
-              ? "768 px viewport"
-              : "390 px viewport"}
+              ? t("preview", "tabletViewport")
+              : t("preview", "mobileViewport")}
         </span>
       </div>
 
-      <Callout tone="info" title="Preview stays private">
-        Hidden categories, hidden items, internal notes, and administrator details
-        have already been removed from this view.
+      <Callout tone="info" title={t("preview", "privateTitle")}>
+        {t("preview", "privateBody")}
       </Callout>
 
       <div className="admin-preview-stage" style={{ marginTop: 14 }}>

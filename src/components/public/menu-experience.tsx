@@ -4,14 +4,12 @@ import Image from "next/image";
 import {
   ArrowDown,
   ArrowUpRight,
-  AtSign,
   ChevronDown,
   Clock3,
   Coffee,
   ExternalLink,
   Globe2,
   Mail,
-  MessageCircle,
   MapPin,
   Phone,
   Search,
@@ -30,7 +28,15 @@ import {
 } from "react";
 
 import {
+  FacebookIcon,
+  InstagramIcon,
+  SnapchatIcon,
+  TikTokIcon,
+} from "./brand-icons";
+import {
   clockLabel,
+  MENU_LOCALES,
+  normalizeLocale,
   formatMenuPrice,
   getBusinessStatus,
   type MenuItemView,
@@ -163,7 +169,8 @@ const LABELS: Record<MenuLocale, Labels> = {
     menuTitleEmphasis: "اللحظة.",
     featuredEyebrow: "اختيارات المقهى",
     featuredTitle: "شيء مميز لك",
-    featuredCopy: "الأكواب والأطباق التي يحبها ضيوفنا، تُحضّر طازجة طوال اليوم.",
+    featuredCopy:
+      "الأكواب والأطباق التي يحبها ضيوفنا، تُحضّر طازجة طوال اليوم.",
     allItems: "القائمة الكاملة",
     viewDetails: "عرض تفاصيل",
     soldOut: "نفد حالياً",
@@ -194,77 +201,80 @@ const LABELS: Record<MenuLocale, Labels> = {
     backToTop: "العودة للأعلى",
     madeWith: "قهوة محضّرة بعناية.",
   },
-  ku: {
-    menu: "مێنیو",
-    visit: "سەردان",
-    primaryNav: "ڕێنیشاندەری سەرەکی",
-    explore: "مێنیوەکە ببینە",
-    findUs: "شوێنمان",
-    heroKicker: "قاوە · شیرینی · پشوودان",
-    open: "ئێستا کراوەیە",
-    closed: "ئێستا داخراوە",
-    until: "تا",
-    search: "بگەڕێ بۆ قاوە یان شیرینی…",
-    searchLabel: "گەڕان لە مێنیو",
-    clearSearch: "سڕینەوەی گەڕان",
-    categories: "بەشەکانی مێنیو",
-    menuTitle: "بۆ ئەم",
-    menuTitleEmphasis: "ساتە دروستکراوە.",
-    featuredEyebrow: "هەڵبژاردەکانی ئێمە",
-    featuredTitle: "شتێکی تایبەت",
-    featuredCopy: "ئەو خواردنەوە و شیرینیانەی میوانەکانمان بۆیان دەگەڕێنەوە.",
-    allItems: "تەواوی مێنیو",
-    viewDetails: "وردەکارییەکانی",
-    soldOut: "تەواو بووە",
-    popular: "تایبەت",
-    noResults: "هیچ ئەنجامێک نەدۆزرایەوە",
-    noResultsCopy: "ناوێک یان پێکهاتەیەکی تر تاقی بکەرەوە.",
-    clear: "سڕینەوەی گەڕان",
-    emptyTitle: "مێنیوی ئەمڕۆ ئامادە دەکەین",
-    emptyCopy: "تکایە دواتر سەردانمان بکەرەوە.",
-    details: "وردەکاری",
-    closeDetails: "داخستنی وردەکاری",
-    from: "لە",
-    options: "قەبارە و هەڵبژاردەکان",
-    extras: "زیادەکراوەکان",
-    dietary: "زانیاری گرنگ",
-    allergens: "هەستیارییەکان",
-    contains: "لەخۆدەگرێت",
-    unavailable: "کاتێکی کورت بەردەست نییە",
-    visitTitle: "کاتێکی خۆش لەگەڵمان بەسەر بەرە",
-    visitCopy: "گۆشەیەکی ئارام، ڕووناکییەکی گەرم و تامێکی خۆش.",
-    hours: "کاتەکانی کار",
-    closedDay: "داخراوە",
+  kmr: {
+    menu: "مینو",
+    visit: "سەرەدان",
+    primaryNav: "لیستا سەرەکی",
+    explore: "تەماشەی مینویێ بکە",
+    findUs: "مە ببینە",
+    heroKicker: "قەهوە · شیرینی · بێهنڤەدان",
+    open: "نوکە ڤەکرتیە",
+    closed: "نوکە دایخستیە",
+    until: "هەتا",
+    search: "ل قەهوێ، شیرینیان، دەسێرتان بگەڕیێ...",
+    searchLabel: "ل مینویێ بگەڕیێ",
+    clearSearch: "لێگەڕیانێ پاقژ بکە",
+    categories: "پشکێن مینویێ",
+    menuTitle: "هاتیە دروستکرن بۆ",
+    menuTitleEmphasis: "ڤێ گاڤێ.",
+    featuredEyebrow: "دلخوازێن مە",
+    featuredTitle: "تشتەکێ بچویک یێ تایبەت",
+    featuredCopy:
+      "ئەو کوپ و دەفریێن کڕیارێن مە یێن بەردەوام بۆ دزڤڕن، ب تازەیی د درێژیا ڕۆژێ دا دهێنە دروستکرن.",
+    allItems: "هەمی مینو",
+    viewDetails: "تەماشەی وردەکاریان بکە بۆ",
+    soldOut: "نەمایە",
+    popular: "دیارکری",
+    noResults: "چ تشت ب ڤێ لێگەڕیانێ نەهاتنە دیتن",
+    noResultsCopy: "ناڤەک، پێکهاتەیەک، یان پشکەکا دی تاقی بکە.",
+    clear: "لێگەڕیانێ پاقژ بکە",
+    emptyTitle: "مینویێ ئەڤرۆ دهێتە ئامادەکرن",
+    emptyCopy:
+      "هیڤیە پشتی دەمەکێ کورت سەرەدانا مە بکە بۆ دیتنا هەلبژارتنێن نوی.",
+    details: "وردەکاریێن تشتان",
+    closeDetails: "وردەکاریان بگرە",
+    from: "ژ",
+    options: "قەبارە و هەلبژارتن",
+    extras: "زێدەکرنێن بەردەست",
+    dietary: "باشە بهێتە زانین",
+    allergens: "حەساسیەت (ئەلێرجی)",
+    contains: "پێک دهێت ژ",
+    unavailable: "ب شێوەیەکێ کاتی بەردەست نینە",
+    visitTitle: "وەرە دەمەکێ کورت دگەل مە دەرباز بکە",
+    visitCopy:
+      "گۆشەیەکا ئارام، ڕووناكییەکا گەرم، و تشتەکێ خۆش کو ل سەر مێزێ چاڤەڕێی تە دکەت.",
+    hours: "دەمێن کارکرنێ",
+    closedDay: "دایخستیە",
     contact: "پەیوەندی",
-    directions: "شوێنی کافێ",
-    getDirections: "کردنەوە لە نەخشە",
-    follow: "بەدواماندا بن",
+    directions: "جهێ کافێیێ ببینە",
+    getDirections: "د نەخشەی دا ڤەکە",
+    follow: "دویڤچوونێ بکە",
     language: "زمان",
-    backToTop: "گەڕانەوە بۆ سەرەوە",
-    madeWith: "قاوە، بە وریاییەوە دروستکراوە.",
+    backToTop: "بزڤڕە سەرڤە",
+    madeWith: "قەهوە، ب هویری هاتیە دروستکرن.",
   },
 };
 
 const LANGUAGE_NAMES: Record<string, string> = {
   en: "EN",
   ar: "العربية",
-  ku: "کوردی",
+  kmr: "کوردی بادینی",
 };
 
 const TAG_TRANSLATIONS: Record<string, Record<MenuLocale, string>> = {
-  popular: { en: "Popular", ar: "الأكثر طلباً", ku: "بەناوبانگ" },
+  popular: { en: "Popular", ar: "الأكثر طلباً", kmr: "بەناڤبانگ" },
   "barista's choice": {
     en: "Barista's Choice",
     ar: "اختيار الباريستا",
-    ku: "هەڵبژاردەی باریستا",
+    kmr: "هەلبژارتنا باریستا",
   },
   "fresh today": {
     en: "Fresh today",
     ar: "طازج اليوم",
-    ku: "ئەمڕۆ تازەیە",
+    kmr: "ئەڤرۆ تازەیە",
   },
-  new: { en: "New", ar: "جديد", ku: "نوێ" },
-  spicy: { en: "Spicy", ar: "حار", ku: "تیژ" },
+  new: { en: "New", ar: "جديد", kmr: "نوی" },
+  spicy: { en: "Spicy", ar: "حار", kmr: "تویژ" },
 };
 
 const fallbackItemImages = [
@@ -620,7 +630,9 @@ function ItemDialog({
               <div className="pm-option-list">
                 {item.variations.map((variation) => (
                   <div className="pm-option" key={variation.id}>
-                    <span>{resolveText(variation.name, locale, fallbackLocale)}</span>
+                    <span>
+                      {resolveText(variation.name, locale, fallbackLocale)}
+                    </span>
                     <span>
                       {formatMenuPrice(variation.price, currency, locale)}
                     </span>
@@ -697,10 +709,12 @@ function OpeningHoursPanel({
   currentDay: number;
 }) {
   const localeCode =
-    locale === "ar" ? "ar-IQ" : locale === "ku" ? "ckb-IQ" : "en-US";
+    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-US";
   const dayNames = Array.from({ length: 7 }, (_, day) => {
     const date = new Date(2024, 0, 7 + day);
-    return new Intl.DateTimeFormat(localeCode, { weekday: "long" }).format(date);
+    return new Intl.DateTimeFormat(localeCode, { weekday: "long" }).format(
+      date,
+    );
   });
 
   return (
@@ -741,7 +755,7 @@ export function PublicMenuExperience({
   const menu = useMemo(() => normalizePublicMenu(initialMenu), [initialMenu]);
   const [locale, setLocale] = useState<MenuLocale>(() => {
     const configured = menu.business.defaultLanguage;
-    return configured === "ar" || configured === "ku" ? configured : "en";
+    return normalizeLocale(configured) ?? "kmr";
   });
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(
@@ -771,7 +785,8 @@ export function PublicMenuExperience({
   useEffect(() => {
     const saved = window.localStorage.getItem("cafe-menu-locale");
     const timer = window.setTimeout(() => {
-      if (saved === "en" || saved === "ar" || saved === "ku") setLocale(saved);
+      const restored = normalizeLocale(saved);
+      if (restored) setLocale(restored);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -803,9 +818,7 @@ export function PublicMenuExperience({
         const searchable = [
           resolveText(item.name, locale, fallbackLocale),
           resolveText(item.shortDescription, locale, fallbackLocale),
-          ...item.tags.map((tag) =>
-            resolveText(tag, locale, fallbackLocale),
-          ),
+          ...item.tags.map((tag) => resolveText(tag, locale, fallbackLocale)),
           ...item.dietaryLabels.map((label) =>
             resolveText(label, locale, fallbackLocale),
           ),
@@ -824,9 +837,7 @@ export function PublicMenuExperience({
 
   const visibleCategories = useMemo(
     () =>
-      menu.categories.filter((category) =>
-        filteredByCategory.has(category.id),
-      ),
+      menu.categories.filter((category) => filteredByCategory.has(category.id)),
     [filteredByCategory, menu.categories],
   );
   const visibleCategoryIds = useMemo(
@@ -888,9 +899,13 @@ export function PublicMenuExperience({
 
   const languages = Array.from(
     new Set(
-      ["en", "ar", "ku", ...menu.business.languages]
-        .map((language) => language.toLowerCase())
-        .filter((language) => ["en", "ar", "ku"].includes(language)),
+      [
+        menu.business.defaultLanguage,
+        ...menu.business.languages,
+        ...MENU_LOCALES,
+      ]
+        .map((language) => normalizeLocale(language))
+        .filter((language): language is MenuLocale => Boolean(language)),
     ),
   );
 
@@ -906,14 +921,17 @@ export function PublicMenuExperience({
     menu.business.contacts.email ||
     menu.business.contacts.website;
   const hasSocial =
-    menu.business.contacts.instagram || menu.business.contacts.facebook;
+    menu.business.contacts.instagram ||
+    menu.business.contacts.facebook ||
+    menu.business.contacts.snapchat ||
+    menu.business.contacts.tiktok;
 
   return (
     <div
       className="public-menu"
       style={themeStyle}
       dir={direction}
-      lang={locale === "ku" ? "ckb" : locale}
+      lang={locale === "kmr" ? "kmr-Arab" : locale}
     >
       <header className={`pm-header ${scrolled ? "is-compact" : ""}`}>
         <a className="pm-brand" href="#top" aria-label={`${name} — home`}>
@@ -942,12 +960,20 @@ export function PublicMenuExperience({
         <label className="pm-language">
           <Globe2 size={16} aria-hidden="true" />
           <span className="pm-sr-only">{labels.language}</span>
+          <span className="pm-language__current" aria-hidden="true">
+            {LANGUAGE_NAMES[locale] || locale.toUpperCase()}
+          </span>
+          <ChevronDown size={13} aria-hidden="true" />
+          {/*
+            Stretched across the whole pill so the icon, label and chevron are
+            all live targets. An inline select is only as wide as its text,
+            which left most of the control unclickable.
+          */}
           <select
+            className="pm-language__select"
             value={locale}
             aria-label={labels.language}
-            onChange={(event) =>
-              setLocale(event.target.value as MenuLocale)
-            }
+            onChange={(event) => setLocale(event.target.value as MenuLocale)}
           >
             {languages.map((language) => (
               <option key={language} value={language}>
@@ -955,7 +981,6 @@ export function PublicMenuExperience({
               </option>
             ))}
           </select>
-          <ChevronDown size={13} aria-hidden="true" />
         </label>
       </header>
 
@@ -1094,10 +1119,7 @@ export function PublicMenuExperience({
           {hasMenu ? (
             <>
               <div className="pm-category-sticky" ref={categoryBarRef}>
-                <nav
-                  className="pm-category-nav"
-                  aria-label={labels.categories}
-                >
+                <nav className="pm-category-nav" aria-label={labels.categories}>
                   {visibleCategories.map((category) => (
                     <button
                       key={category.id}
@@ -1189,11 +1211,7 @@ export function PublicMenuExperience({
                         </div>
                         <div>
                           <h2 id={`category-heading-${category.id}`}>
-                            {resolveText(
-                              category.name,
-                              locale,
-                              fallbackLocale,
-                            )}
+                            {resolveText(category.name, locale, fallbackLocale)}
                           </h2>
                           {description ? <p>{description}</p> : null}
                         </div>
@@ -1331,12 +1349,7 @@ export function PublicMenuExperience({
                 </div>
                 <div className="pm-contact-links">
                   {menu.business.contacts.phone ? (
-                    <a
-                      href={safeHref(
-                        menu.business.contacts.phone,
-                        "phone",
-                      )}
-                    >
+                    <a href={safeHref(menu.business.contacts.phone, "phone")}>
                       <Phone size={17} />
                       <span>{menu.business.contacts.phone}</span>
                       <ArrowUpRight size={15} />
@@ -1354,12 +1367,7 @@ export function PublicMenuExperience({
                     </a>
                   ) : null}
                   {menu.business.contacts.email ? (
-                    <a
-                      href={safeHref(
-                        menu.business.contacts.email,
-                        "mail",
-                      )}
-                    >
+                    <a href={safeHref(menu.business.contacts.email, "mail")}>
                       <Mail size={17} />
                       <span>{menu.business.contacts.email}</span>
                       <ArrowUpRight size={15} />
@@ -1378,15 +1386,38 @@ export function PublicMenuExperience({
                   ) : null}
                 </div>
                 {hasSocial ? (
-                  <div className="pm-socials">
+                  <div className="pm-contact-links pm-contact-links--social">
                     {menu.business.contacts.instagram ? (
                       <a
                         href={safeHref(menu.business.contacts.instagram)}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label="Instagram"
                       >
-                        <AtSign size={18} />
+                        <InstagramIcon size={17} />
+                        <span>Instagram</span>
+                        <ArrowUpRight size={15} />
+                      </a>
+                    ) : null}
+                    {menu.business.contacts.snapchat ? (
+                      <a
+                        href={safeHref(menu.business.contacts.snapchat)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <SnapchatIcon size={17} />
+                        <span>Snapchat</span>
+                        <ArrowUpRight size={15} />
+                      </a>
+                    ) : null}
+                    {menu.business.contacts.tiktok ? (
+                      <a
+                        href={safeHref(menu.business.contacts.tiktok)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <TikTokIcon size={17} />
+                        <span>TikTok</span>
+                        <ArrowUpRight size={15} />
                       </a>
                     ) : null}
                     {menu.business.contacts.facebook ? (
@@ -1394,9 +1425,10 @@ export function PublicMenuExperience({
                         href={safeHref(menu.business.contacts.facebook)}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label="Facebook"
                       >
-                        <MessageCircle size={18} />
+                        <FacebookIcon size={17} />
+                        <span>Facebook</span>
+                        <ArrowUpRight size={15} />
                       </a>
                     ) : null}
                   </div>
@@ -1418,7 +1450,9 @@ export function PublicMenuExperience({
         <div className="pm-footer-meta">
           {menu.publishedAt ? (
             <span>
-              © {new Date(menu.publishedAt).getFullYear() || new Date().getFullYear()}
+              ©{" "}
+              {new Date(menu.publishedAt).getFullYear() ||
+                new Date().getFullYear()}
             </span>
           ) : (
             <span>© {new Date().getFullYear()}</span>
