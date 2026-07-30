@@ -54,9 +54,23 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Let the route error boundary handle an unavailable public source. The
   // bundled development menu must never masquerade as a saved production menu.
   const menu = await loadPublicMenu();
-  return <PublicMenuExperience initialMenu={menu} />;
+  const { lang } = await searchParams;
+  const requestedLocale = typeof lang === "string" ? lang : undefined;
+  return (
+    <PublicMenuExperience
+      initialMenu={menu}
+      initialLocale={requestedLocale}
+      // A visitor arriving without a language in the URL has not chosen one
+      // yet — a fresh QR scan rather than a return trip from a category page.
+      showSplash={!requestedLocale}
+    />
+  );
 }

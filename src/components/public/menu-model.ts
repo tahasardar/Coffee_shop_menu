@@ -5,6 +5,29 @@ export const LEGACY_LOCALE_ALIASES: Record<string, MenuLocale> = { ku: "kmr" };
 
 export const MENU_LOCALES: MenuLocale[] = ["kmr", "ar", "en"];
 
+/**
+ * `lang` and `dir` are per language, not per page: a language's own name has to
+ * render in its own script and direction even while the page is in another
+ * language. `kmr-Arab` carries the script subtag because bare `kmr` implies the
+ * Latin orthography, which would mispronounce the name in a screen reader.
+ *
+ * Kept here rather than in a component so the menu, the language switcher and
+ * the splash screen can all read it without importing each other.
+ */
+export const LANGUAGE_META: Record<
+  string,
+  { native: string; latin: string; lang: string; dir: "ltr" | "rtl" }
+> = {
+  en: { native: "English", latin: "English", lang: "en", dir: "ltr" },
+  ar: { native: "العربية", latin: "Arabic", lang: "ar", dir: "rtl" },
+  kmr: {
+    native: "کوردی بادینی",
+    latin: "Kurdish · Badini",
+    lang: "kmr-Arab",
+    dir: "rtl",
+  },
+};
+
 export function normalizeLocale(value: unknown): MenuLocale | null {
   if (typeof value !== "string") return null;
   const lower = value.toLowerCase();
@@ -412,6 +435,24 @@ export function resolveText(
   );
 }
 
+/**
+ * The stored symbol is whatever the owner typed, which for Iraqi dinar is the
+ * Arabic "\u0639.\u062f". That is right in the Arabic and Badini menus but reads as an
+ * unfamiliar glyph in the English one, so a Latin-script menu falls back to the
+ * ISO code ("IQD"). Tested by script rather than by currency so any non-Latin
+ * symbol an owner enters behaves the same way.
+ */
+function displayCurrencySymbol(
+  currency: MenuBusinessView["currency"],
+  locale: string,
+): string {
+  const symbol = currency.symbol?.trim() || currency.code;
+  if (locale !== "en" || !currency.code) return symbol;
+  return /[^\p{Script=Latin}\p{Script=Common}]/u.test(symbol)
+    ? currency.code
+    : symbol;
+}
+
 export function formatMenuPrice(
   amount: number,
   currency: MenuBusinessView["currency"],
@@ -419,13 +460,14 @@ export function formatMenuPrice(
 ): string {
   const divisor = 10 ** currency.decimalDigits;
   const displayAmount = amount / divisor;
-  const localeCode =
-    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-IQ";
+  // Badini groups digits like the region but keeps Latin numerals, matching the
+  // 24-hour clock above; `ar-IQ` would render Arabic-Indic digits instead.
+  const localeCode = locale === "ar" ? "ar-IQ" : "en-IQ";
   const number = new Intl.NumberFormat(localeCode, {
     minimumFractionDigits: currency.decimalDigits,
     maximumFractionDigits: currency.decimalDigits,
   }).format(displayAmount);
-  const symbol = currency.symbol || currency.code;
+  const symbol = displayCurrencySymbol(currency, locale);
   return currency.symbolPosition === "before"
     ? `${symbol}\u00a0${number}`
     : `${number}\u00a0${symbol}`;
@@ -434,11 +476,20 @@ export function formatMenuPrice(
 export function clockLabel(time: string, locale: string): string {
   if (!/^\d{2}:\d{2}$/.test(time)) return time;
   const [hour, minute] = time.split(":").map(Number);
+  /*
+    Intl has no Kurdish data, so Badini used to be routed through `ar-IQ` and
+    rendered Arabic day-part markers ("ص"/"م") inside a Kurdish menu. Rather
+    than invent Badini abbreviations, it uses an unambiguous 24-hour clock.
+  */
+  if (locale === "kmr") {
+    const normalizedHour = hour === 24 ? 0 : hour;
+    return `${String(normalizedHour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
   const date = new Date(2020, 0, 1, hour === 24 ? 0 : hour, minute);
-  return new Intl.DateTimeFormat(
-    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-US",
-    { hour: "numeric", minute: minute ? "2-digit" : undefined },
-  ).format(date);
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-IQ" : "en-US", {
+    hour: "numeric",
+    minute: minute ? "2-digit" : undefined,
+  }).format(date);
 }
 
 export function getBusinessStatus(

@@ -129,14 +129,33 @@
   height: 42px;
   place-items: center;
   overflow: hidden;
-  border: 1px solid currentColor;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: 50%;
-  transition: width 320ms ease, height 320ms ease;
+  /* A hairline inset ring plus a soft drop keeps the mark from sitting flat on
+     the hero photo, without adding a second visible border. */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 6px 18px rgba(31, 22, 15, 0.22);
+  transition: width 320ms ease, height 320ms ease, box-shadow 320ms ease;
 }
 
 .pm-brand-logo-image {
   border: 0;
-  background: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(245, 236, 223, 0.92)
+  );
+}
+
+.pm-brand-logo img {
+  padding: 2px;
+}
+
+.pm-brand:hover .pm-brand-logo {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+    0 8px 22px rgba(31, 22, 15, 0.3);
 }
 
 .pm-brand-logo img {
@@ -189,6 +208,9 @@
 .pm-language {
   position: relative;
   justify-self: end;
+}
+
+.pm-language__trigger {
   display: flex;
   cursor: pointer;
   align-items: center;
@@ -197,12 +219,28 @@
   padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 999px;
+  background: transparent;
   transition: border-color 300ms ease, background 300ms ease;
 }
 
-.pm-header.is-compact .pm-language {
+.pm-language__trigger:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pm-language__trigger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.pm-header.is-compact .pm-language__trigger {
   border-color: rgba(61, 45, 32, 0.2);
   background: rgba(255, 255, 255, 0.45);
+}
+
+.pm-header.is-compact .pm-language__trigger:hover {
+  border-color: rgba(61, 45, 32, 0.38);
+  background: rgba(255, 255, 255, 0.75);
 }
 
 .pm-language__current {
@@ -212,25 +250,290 @@
   white-space: nowrap;
 }
 
-.pm-language__select {
+.pm-language__chevron {
+  transition: transform 220ms ease;
+}
+
+.pm-language__trigger[aria-expanded="true"] .pm-language__chevron {
+  transform: rotate(180deg);
+}
+
+.pm-language__menu {
+  position: absolute;
+  z-index: 60;
+  /*
+    Pinned to the trigger's end edge so the panel opens inward on both writing
+    directions instead of off the side of the viewport.
+  */
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 10px);
+  min-width: 214px;
+  padding: 6px;
+  border: 1px solid var(--pm-line);
+  border-radius: 16px;
+  background: var(--pm-cream);
+  box-shadow: 0 18px 44px rgba(41, 30, 20, 0.18);
+  color: var(--pm-ink);
+  list-style: none;
+  transform-origin: top var(--pm-language-origin, right);
+}
+
+.public-menu[dir="rtl"] .pm-language__menu,
+[dir="rtl"] .pm-language__menu {
+  --pm-language-origin: left;
+}
+
+.pm-language__menu:focus-visible {
+  outline: none;
+}
+
+.pm-language__option {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+/*
+  Driven by data attributes rather than :hover so pointer and keyboard highlight
+  the same row: the list keeps focus and tracks its active option itself.
+*/
+.pm-language__option[data-active] {
+  background: rgba(111, 78, 55, 0.1);
+}
+
+.pm-language__native {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.pm-language__latin {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pm-ink-soft);
+  white-space: nowrap;
+}
+
+.pm-language__option[data-selected] .pm-language__native {
+  color: var(--pm-primary);
+}
+
+.pm-language__check {
+  flex: none;
+  opacity: 0;
+  color: var(--pm-primary);
+}
+
+.pm-language__option[data-selected] .pm-language__check {
+  opacity: 1;
+}
+
+/* The Latin gloss is redundant once the row already reads in Latin script. */
+.pm-language__option:has(.pm-language__native[dir="ltr"]) .pm-language__latin {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-language__chevron,
+  .pm-language__option {
+    transition: none;
+  }
+}
+
+/*
+  Splash screen. Shown only when the visitor arrives without a language in the
+  URL, so it greets a fresh QR scan and never interrupts navigation inside the
+  menu. It covers the page rather than replacing it, which keeps the menu
+  rendered and ready underneath while the choice is made.
+*/
+.pm-splash {
+  position: fixed;
+  z-index: 200;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  padding: 32px 22px;
+  background: radial-gradient(
+      120% 90% at 50% 8%,
+      #4a3527 0%,
+      #2c1f16 55%,
+      #221810 100%
+    );
+  color: #fdf7ee;
+}
+
+/* A slow warm bloom behind the mark; purely decorative, so it is not animated
+   under reduced motion. */
+.pm-splash__glow {
+  position: absolute;
+  inset-block-start: -22%;
+  inset-inline-start: 50%;
+  width: min(720px, 130vw);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pm-accent) 26%, transparent) 0%,
+    transparent 62%
+  );
+  filter: blur(12px);
+  animation: pm-splash-breathe 7s ease-in-out infinite;
+}
+
+@keyframes pm-splash-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    scale: 1;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.06;
+  }
+}
+
+.pm-splash__inner {
+  position: relative;
+  display: grid;
+  width: min(420px, 100%);
+  justify-items: center;
+  text-align: center;
+}
+
+.pm-splash__mark {
+  position: relative;
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  margin-block-end: 26px;
+}
+
+.pm-splash__ring {
   position: absolute;
   inset: 0;
+  border: 1px solid color-mix(in srgb, var(--pm-accent) 55%, transparent);
+  border-radius: 50%;
+  border-block-start-color: transparent;
+  animation: pm-splash-spin 9s linear infinite;
+}
+
+@keyframes pm-splash-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.pm-splash__logo {
+  position: relative;
+  display: grid;
+  width: 88px;
+  height: 88px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 252, 246, 0.97),
+    rgba(240, 228, 211, 0.9)
+  );
+  box-shadow: 0 14px 34px rgba(12, 8, 5, 0.42);
+  color: var(--pm-primary);
+}
+
+.pm-splash__logo img {
+  object-fit: cover;
+  padding: 4px;
+}
+
+.pm-splash__name {
+  margin: 0;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
+  font-size: clamp(27px, 7vw, 37px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pm-splash__rule {
+  width: 44px;
+  height: 1px;
+  margin-block: 20px;
+  background: color-mix(in srgb, var(--pm-accent) 60%, transparent);
+}
+
+.pm-splash__prompt {
+  display: grid;
+  gap: 5px;
+  margin-block-end: 26px;
+  color: rgba(253, 247, 238, 0.62);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pm-splash__options {
+  display: grid;
   width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  appearance: none;
+  gap: 10px;
+}
+
+.pm-splash__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 1px solid rgba(253, 247, 238, 0.16);
+  border-radius: 16px;
+  background: rgba(253, 247, 238, 0.05);
+  color: inherit;
   cursor: pointer;
+  text-align: start;
+  transition: border-color 200ms ease, background 200ms ease;
 }
 
-.pm-language:has(.pm-language__select:focus-visible) {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+.pm-splash__option:hover,
+.pm-splash__option:focus-visible {
+  border-color: color-mix(in srgb, var(--pm-accent) 60%, transparent);
+  background: rgba(253, 247, 238, 0.11);
 }
 
-.pm-language option {
-  color: var(--pm-ink);
+.pm-splash__option:focus-visible {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: 3px;
+}
+
+.pm-splash__option-native {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.pm-splash__option-latin {
+  color: rgba(253, 247, 238, 0.5);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-splash__glow,
+  .pm-splash__ring {
+    animation: none;
+  }
 }
 
 .pm-hero {
@@ -441,31 +744,6 @@
   background: rgba(255, 255, 255, 0.11);
 }
 
-.pm-hero-side-note {
-  position: absolute;
-  inset-inline-end: clamp(24px, 4.5vw, 72px);
-  inset-block-start: 50%;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  color: rgba(255, 250, 243, 0.62);
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  transform: translate(42%, -50%) rotate(90deg);
-}
-
-[dir="rtl"] .pm-hero-side-note {
-  transform: translate(-42%, -50%) rotate(-90deg);
-}
-
-.pm-hero-side-note i {
-  width: 42px;
-  height: 1px;
-  background: currentColor;
-}
-
 .pm-scroll-cue {
   position: absolute;
   inset-inline-end: clamp(25px, 5.5vw, 88px);
@@ -674,17 +952,17 @@
   color: var(--pm-ink);
 }
 
+/*
+  The fill is painted by the button itself rather than by a shared-layout
+  element behind it. That element was composited onto its own layer, and the
+  layer's rectangular bounds stayed faintly visible at the pill's corners no
+  matter what border-radius it carried, because the seam was the layer boundary
+  and not the painted shape. One element means one rounded box and no seam; the
+  background-color transition above still animates the change between tabs.
+*/
 .pm-category-nav button.is-active {
-  color: #fffaf3;
-}
-
-.pm-active-indicator {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 999px;
   background: var(--pm-primary);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--pm-primary) 22%, transparent);
+  color: #fffaf3;
 }
 
 .pm-featured {
@@ -860,10 +1138,38 @@
 
 .pm-category-heading {
   display: grid;
-  grid-template-columns: auto minmax(0, auto) 1fr auto;
+  grid-template-columns: auto minmax(0, auto) 1fr auto auto;
   align-items: center;
   gap: 17px;
   margin-block-end: 30px;
+}
+
+.pm-category-see-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--pm-line);
+  border-radius: 999px;
+  color: var(--pm-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  transition: border-color 200ms ease, background 200ms ease, color 200ms ease;
+}
+
+.pm-category-see-all:hover,
+.pm-category-see-all:focus-visible {
+  border-color: color-mix(in srgb, var(--pm-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--pm-primary) 8%, transparent);
+}
+
+/* The arrow points away from the text in both writing directions. */
+[dir="rtl"] .pm-category-see-all svg {
+  transform: scaleX(-1);
 }
 
 .pm-category-count {
@@ -916,6 +1222,99 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
+}
+
+/*
+  Category page. It reuses the menu's header, item grid, dialog and footer, so
+  only the page shell and its heading need styling. There is no hero here, so
+  the header is rendered permanently in its compact state and the content needs
+  to clear it.
+*/
+.pm-category-page {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.pm-category-page .pm-footer {
+  margin-block-start: auto;
+}
+
+.pm-category-main {
+  padding: 34px max(22px, calc((100vw - 1240px) / 2)) 96px;
+}
+
+.pm-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 26px;
+  color: var(--pm-ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 200ms ease;
+}
+
+.pm-back-link:hover,
+.pm-back-link:focus-visible {
+  color: var(--pm-primary);
+}
+
+[dir="rtl"] .pm-back-icon {
+  transform: scaleX(-1);
+}
+
+.pm-category-page-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 17px;
+  padding-block-end: 26px;
+  margin-block-end: 34px;
+  border-block-end: 1px solid var(--pm-line);
+}
+
+.pm-category-page-head h1 {
+  margin: 0;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
+  font-size: clamp(38px, 4.4vw, 60px);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.pm-category-page-head p {
+  grid-column: 2;
+  max-width: 560px;
+  margin: 0;
+  color: var(--pm-ink-soft);
+  font-size: 14px;
+}
+
+.pm-category-page-total {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  align-self: center;
+  padding: 9px 15px;
+  border-radius: 16px;
+  background: var(--pm-paper-deep);
+  color: var(--pm-primary);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.pm-category-page-total i {
+  color: #74685e;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .pm-item-card {
@@ -1456,50 +1855,134 @@
 }
 
 .pm-footer {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 17px;
-  padding: 36px max(22px, calc((100vw - 1240px) / 2));
+  padding: 52px max(22px, calc((100vw - 1240px) / 2)) 26px;
   background: #26352b;
   color: #f5efe5;
   border-block-start: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.pm-footer__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px 44px;
+  padding-block-end: 26px;
+}
+
+.pm-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
 .pm-footer-mark {
+  position: relative;
   display: grid;
+  flex: none;
   width: 46px;
   height: 46px;
   place-items: center;
+  overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 50%;
   color: #d9ae73;
 }
 
-.pm-footer > div:nth-child(2) > a {
+.pm-footer-mark--image {
+  border-color: transparent;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 252, 246, 0.96),
+    rgba(240, 228, 211, 0.88)
+  );
+}
+
+.pm-footer-mark img {
+  object-fit: cover;
+  padding: 3px;
+}
+
+.pm-footer__name {
   font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 20px;
+  line-height: 1.25;
 }
 
 .pm-footer p {
-  margin: 2px 0 0;
-  color: rgba(245, 239, 228, 0.72);
-  font-size: 10px;
+  margin: 3px 0 0;
+  color: rgba(245, 239, 228, 0.66);
+  font-size: 11px;
 }
 
-.pm-footer-meta {
+.pm-footer__links {
   display: flex;
   align-items: center;
-  gap: 22px;
-  color: rgba(245, 239, 228, 0.74);
-  font-size: 10px;
+  gap: clamp(20px, 3vw, 38px);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-.pm-footer-meta a {
-  display: flex;
+.pm-footer__links a {
+  position: relative;
+  padding-block: 6px;
+  color: rgba(245, 239, 228, 0.76);
+  transition: color 200ms ease;
+}
+
+.pm-footer__links a:hover,
+.pm-footer__links a:focus-visible {
+  color: #fffaf3;
+}
+
+.pm-footer__top-link {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: rgba(245, 239, 228, 0.8);
+}
+
+.pm-footer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-block-start: 22px;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(245, 239, 228, 0.6);
+  font-size: 11px;
+}
+
+.pm-footer__credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pm-footer__credit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  color: #f0e6d6;
+  font-weight: 650;
+  transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
+}
+
+.pm-footer__credit-link:hover,
+.pm-footer__credit-link:focus-visible {
+  border-color: rgba(217, 174, 115, 0.55);
+  background: rgba(217, 174, 115, 0.12);
+  color: #f7d9a8;
+}
+
+.pm-footer__handle {
+  color: rgba(245, 239, 228, 0.5);
+  font-weight: 550;
 }
 
 .pm-arrow-up {
@@ -1842,7 +2325,7 @@
     padding-block: 8px;
   }
 
-  .pm-language {
+  .pm-language__trigger {
     min-height: 36px;
     padding-inline: 10px;
   }
@@ -1898,10 +2381,6 @@
     min-height: 47px;
     padding-inline: 17px;
     font-size: 11px;
-  }
-
-  .pm-hero-side-note {
-    display: none;
   }
 
   .pm-scroll-cue {
@@ -1984,13 +2463,28 @@
   }
 
   .pm-category-heading {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The rule collapses first; the count and the see-all action share the
+       trailing column so the action never wraps under the title. */
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 12px;
     margin-block-end: 22px;
   }
 
   .pm-category-rule {
     display: none;
+  }
+
+  .pm-category-see-all {
+    min-height: 32px;
+    padding-inline: 11px;
+  }
+
+  .pm-category-main {
+    padding-block: 26px 60px;
+  }
+
+  .pm-category-page-head h1 {
+    font-size: clamp(32px, 8vw, 44px);
   }
 
   .pm-category-heading h2 {
@@ -2089,14 +2583,27 @@
   }
 
   .pm-footer {
-    grid-template-columns: auto 1fr;
+    padding-block-start: 40px;
   }
 
-  .pm-footer-meta {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-    padding-block-start: 16px;
-    border-block-start: 1px solid rgba(255, 255, 255, 0.07);
+  .pm-footer__top {
+    align-items: flex-start;
+    gap: 22px;
+  }
+
+  .pm-footer__links {
+    gap: 20px;
+    letter-spacing: 0.12em;
+  }
+
+  .pm-footer__bar {
+    justify-content: flex-start;
+  }
+
+  /* The handle is a second copy of what the link already points at, so it is
+     the first thing to drop when the bar starts wrapping. */
+  .pm-footer__handle {
+    display: none;
   }
 
   .pm-dialog {

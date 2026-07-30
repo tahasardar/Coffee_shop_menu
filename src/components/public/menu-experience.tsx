@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowUpRight,
+  Check,
   ChevronDown,
   Clock3,
   Coffee,
@@ -35,6 +37,7 @@ import {
 } from "./brand-icons";
 import {
   clockLabel,
+  LANGUAGE_META,
   MENU_LOCALES,
   normalizeLocale,
   formatMenuPrice,
@@ -44,12 +47,24 @@ import {
   normalizePublicMenu,
   resolveText,
 } from "./menu-model";
+import { SplashScreen } from "./splash-screen";
 
 type PublicMenuExperienceProps = {
   initialMenu: unknown;
+  /**
+   * Set when a visitor returns from a category page, which carries the language
+   * in the query string because locale is component state rather than a cookie.
+   */
+  initialLocale?: string;
+  /**
+   * Decided on the server from the absence of `?lang`, so the splash never
+   * flashes for a visitor who already picked a language and never mismatches
+   * between the server and client renders.
+   */
+  showSplash?: boolean;
 };
 
-type Labels = {
+export type Labels = {
   menu: string;
   visit: string;
   primaryNav: string;
@@ -97,9 +112,11 @@ type Labels = {
   language: string;
   backToTop: string;
   madeWith: string;
+  seeAll: string;
+  backToMenu: string;
 };
 
-const LABELS: Record<MenuLocale, Labels> = {
+export const LABELS: Record<MenuLocale, Labels> = {
   en: {
     menu: "Menu",
     visit: "Visit",
@@ -150,6 +167,8 @@ const LABELS: Record<MenuLocale, Labels> = {
     language: "Language",
     backToTop: "Back to top",
     madeWith: "Coffee, made thoughtfully.",
+    seeAll: "See all",
+    backToMenu: "Back to menu",
   },
   ar: {
     menu: "القائمة",
@@ -200,6 +219,8 @@ const LABELS: Record<MenuLocale, Labels> = {
     language: "اللغة",
     backToTop: "العودة للأعلى",
     madeWith: "قهوة محضّرة بعناية.",
+    seeAll: "عرض الكل",
+    backToMenu: "العودة إلى القائمة",
   },
   kmr: {
     menu: "مینو",
@@ -252,6 +273,8 @@ const LABELS: Record<MenuLocale, Labels> = {
     language: "زمان",
     backToTop: "بزڤڕە سەرڤە",
     madeWith: "قەهوە، ب هویری هاتیە دروستکرن.",
+    seeAll: "هەمیان ببینە",
+    backToMenu: "زڤڕین بۆ مینوی",
   },
 };
 
@@ -260,6 +283,22 @@ const LANGUAGE_NAMES: Record<string, string> = {
   ar: "العربية",
   kmr: "کوردی بادینی",
 };
+
+/**
+ * Intl ships no Kurdish weekday data, so Badini was being formatted with
+ * `ar-IQ` and the hours panel listed Arabic day names inside a Kurdish menu.
+ * These are the same names the admin dictionary uses, indexed from Sunday to
+ * match `OpeningDay.day`.
+ */
+const BADINI_WEEKDAYS = [
+  "ئێک شەمبی",
+  "دووشەمبی",
+  "سێشەمبی",
+  "چارشەمبی",
+  "پێنچشەمبی",
+  "ئینی",
+  "شەمبی",
+] as const;
 
 const TAG_TRANSLATIONS: Record<string, Record<MenuLocale, string>> = {
   popular: { en: "Popular", ar: "الأكثر طلباً", kmr: "بەناڤبانگ" },
@@ -298,7 +337,7 @@ function whatsappHref(value: string | undefined) {
   return `https://wa.me/${value.replace(/\D/g, "")}`;
 }
 
-function animationProps(reduceMotion: boolean | null, delay = 0) {
+export function animationProps(reduceMotion: boolean | null, delay = 0) {
   return reduceMotion
     ? {}
     : {
@@ -370,7 +409,7 @@ function Price({
   );
 }
 
-function ItemCard({
+export function ItemCard({
   item,
   index,
   locale,
@@ -518,7 +557,7 @@ function FeaturedCard({
   );
 }
 
-function ItemDialog({
+export function ItemDialog({
   item,
   locale,
   fallbackLocale,
@@ -708,13 +747,12 @@ function OpeningHoursPanel({
   labels: Labels;
   currentDay: number;
 }) {
-  const localeCode =
-    locale === "ar" ? "ar-IQ" : locale === "kmr" ? "ar-IQ" : "en-US";
   const dayNames = Array.from({ length: 7 }, (_, day) => {
+    if (locale === "kmr") return BADINI_WEEKDAYS[day];
     const date = new Date(2024, 0, 7 + day);
-    return new Intl.DateTimeFormat(localeCode, { weekday: "long" }).format(
-      date,
-    );
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-IQ" : "en-US", {
+      weekday: "long",
+    }).format(date);
   });
 
   return (
@@ -749,14 +787,317 @@ function OpeningHoursPanel({
   );
 }
 
+/**
+ * Native `<select>` popups cannot be styled, so the three languages rendered in
+ * the OS list with its own typography and highlight colour — jarring next to the
+ * menu, and worse for the two right-to-left names, which the OS lays out with a
+ * fallback font. This is the standard listbox pattern instead: a button that
+ * owns an `aria-activedescendant` list, so the options can carry each language's
+ * own script, direction and font while keyboard and screen-reader behaviour
+ * stays what people expect from a select.
+ */
+export function LanguageMenu({
+  locale,
+  languages,
+  label,
+  reduceMotion,
+  onSelect,
+}: {
+  locale: MenuLocale;
+  languages: MenuLocale[];
+  label: string;
+  reduceMotion: boolean | null;
+  onSelect: (next: MenuLocale) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const selectedIndex = Math.max(0, languages.indexOf(locale));
+
+  const openMenu = () => {
+    setActiveIndex(selectedIndex);
+    setOpen(true);
+  };
+
+  const close = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  // The list itself holds focus and drives selection through
+  // aria-activedescendant, so the highlighted row has to be scrolled into view
+  // by hand rather than by the browser following focus.
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.focus();
+    listRef.current
+      ?.querySelectorAll<HTMLElement>("[role='option']")
+      [activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex]);
+
+  const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % languages.length);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        setActiveIndex(
+          (index) => (index - 1 + languages.length) % languages.length,
+        );
+        break;
+      case "Home":
+        event.preventDefault();
+        setActiveIndex(0);
+        break;
+      case "End":
+        event.preventDefault();
+        setActiveIndex(languages.length - 1);
+        break;
+      case "Enter":
+      case " ":
+        event.preventDefault();
+        onSelect(languages[activeIndex]);
+        close();
+        break;
+      case "Escape":
+        event.preventDefault();
+        close();
+        break;
+      case "Tab":
+        setOpen(false);
+        break;
+      default:
+        break;
+    }
+  };
+
+  return (
+    <div className="pm-language" ref={rootRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className="pm-language__trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label}: ${LANGUAGE_META[locale]?.native ?? locale}`}
+        onClick={() => (open ? close(false) : openMenu())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            openMenu();
+          }
+        }}
+      >
+        <Globe2 size={16} aria-hidden="true" />
+        <span className="pm-language__current" aria-hidden="true">
+          {LANGUAGE_NAMES[locale] || locale.toUpperCase()}
+        </span>
+        <ChevronDown
+          size={13}
+          aria-hidden="true"
+          className="pm-language__chevron"
+        />
+      </button>
+
+      <AnimatePresence>
+        {open ? (
+          <motion.ul
+            ref={listRef}
+            className="pm-language__menu"
+            role="listbox"
+            tabIndex={-1}
+            aria-label={label}
+            aria-activedescendant={`pm-language-option-${languages[activeIndex]}`}
+            onKeyDown={onListKeyDown}
+            initial={
+              reduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: -8, scale: 0.96 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              reduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: -8, scale: 0.96 }
+            }
+            transition={{
+              duration: reduceMotion ? 0.01 : 0.18,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            {languages.map((language, index) => {
+              const meta = LANGUAGE_META[language];
+              const isSelected = language === locale;
+              return (
+                <li
+                  key={language}
+                  id={`pm-language-option-${language}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  className="pm-language__option"
+                  data-active={index === activeIndex || undefined}
+                  data-selected={isSelected || undefined}
+                  onClick={() => {
+                    onSelect(language);
+                    close();
+                  }}
+                  onMouseEnter={() => setActiveIndex(index)}
+                >
+                  <span
+                    className="pm-language__native"
+                    lang={meta?.lang ?? language}
+                    dir={meta?.dir ?? "ltr"}
+                  >
+                    {meta?.native ?? language.toUpperCase()}
+                  </span>
+                  <span className="pm-language__latin">{meta?.latin ?? ""}</span>
+                  <Check
+                    size={15}
+                    aria-hidden="true"
+                    className="pm-language__check"
+                  />
+                </li>
+              );
+            })}
+          </motion.ul>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Shared by the menu and the category page. The hrefs are props because the
+ * menu links to in-page anchors while the category page has to navigate home
+ * first, and the credit must not drift between the two.
+ */
+export function SiteFooter({
+  name,
+  labels,
+  publishedAt,
+  logoUrl,
+  brandHref,
+  menuHref,
+  visitHref,
+  backToTopHref,
+}: {
+  name: string;
+  labels: Labels;
+  publishedAt?: string | null;
+  logoUrl?: string;
+  brandHref: string;
+  menuHref: string;
+  visitHref: string;
+  backToTopHref?: string;
+}) {
+  const year =
+    (publishedAt ? new Date(publishedAt).getFullYear() : 0) ||
+    new Date().getFullYear();
+
+  return (
+    <footer className="pm-footer">
+      <div className="pm-footer__top">
+        <div className="pm-footer__brand">
+          {/* The café's own mark when there is one; the coffee cup is only a
+              stand-in for menus that have not uploaded a logo. */}
+          <div
+            className={`pm-footer-mark ${logoUrl ? "pm-footer-mark--image" : ""}`}
+            aria-hidden="true"
+          >
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt=""
+                fill
+                sizes="46px"
+                unoptimized={/^https?:\/\//i.test(logoUrl)}
+              />
+            ) : (
+              <Coffee size={23} strokeWidth={1.35} />
+            )}
+          </div>
+          <div>
+            <Link href={brandHref} className="pm-footer__name">
+              {name}
+            </Link>
+            <p>{labels.madeWith}</p>
+          </div>
+        </div>
+        <nav className="pm-footer__links" aria-label={labels.primaryNav}>
+          <Link href={menuHref}>{labels.menu}</Link>
+          <Link href={visitHref}>{labels.visit}</Link>
+          {backToTopHref ? (
+            <Link href={backToTopHref} className="pm-footer__top-link">
+              {labels.backToTop}
+              <ArrowDown className="pm-arrow-up" size={14} aria-hidden="true" />
+            </Link>
+          ) : null}
+        </nav>
+      </div>
+
+      <div className="pm-footer__bar">
+        <span>
+          © {year} {name}
+        </span>
+        {/*
+          The credit stays in Latin script in every locale: it is a personal
+          name and a handle, so transliterating it would break the link between
+          what is shown and the account it points at.
+        */}
+        <span className="pm-footer__credit" dir="ltr">
+          Developed by
+          <a
+            className="pm-footer__credit-link"
+            href="https://instagram.com/taha._.sardar"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <InstagramIcon size={14} />
+            Taha Sardar
+            <span className="pm-footer__handle">@taha._.sardar</span>
+          </a>
+        </span>
+      </div>
+    </footer>
+  );
+}
+
 export function PublicMenuExperience({
   initialMenu,
+  initialLocale,
+  showSplash = false,
 }: PublicMenuExperienceProps) {
   const menu = useMemo(() => normalizePublicMenu(initialMenu), [initialMenu]);
   const [locale, setLocale] = useState<MenuLocale>(() => {
     const configured = menu.business.defaultLanguage;
-    return normalizeLocale(configured) ?? "kmr";
+    return (
+      normalizeLocale(initialLocale) ?? normalizeLocale(configured) ?? "kmr"
+    );
   });
+  const [splashOpen, setSplashOpen] = useState(showSplash);
+
+  const chooseSplashLocale = (next: MenuLocale) => {
+    setLocale(next);
+    setSplashOpen(false);
+    // Writing the choice into the URL means a reload, a share, or a return trip
+    // from a category page skips the splash and keeps the language, without
+    // needing a cookie or storage read that could disagree with the server.
+    window.history.replaceState(null, "", `/?lang=${next}`);
+  };
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(
     menu.categories[0]?.id || "",
@@ -933,6 +1274,17 @@ export function PublicMenuExperience({
       dir={direction}
       lang={locale === "kmr" ? "kmr-Arab" : locale}
     >
+      <AnimatePresence>
+        {splashOpen ? (
+          <SplashScreen
+            name={name}
+            logoUrl={menu.business.logoUrl}
+            languages={languages}
+            onSelect={chooseSplashLocale}
+          />
+        ) : null}
+      </AnimatePresence>
+
       <header className={`pm-header ${scrolled ? "is-compact" : ""}`}>
         <a className="pm-brand" href="#top" aria-label={`${name} — home`}>
           {menu.business.logoUrl ? (
@@ -957,31 +1309,13 @@ export function PublicMenuExperience({
           <a href="#menu">{labels.menu}</a>
           <a href="#visit">{labels.visit}</a>
         </nav>
-        <label className="pm-language">
-          <Globe2 size={16} aria-hidden="true" />
-          <span className="pm-sr-only">{labels.language}</span>
-          <span className="pm-language__current" aria-hidden="true">
-            {LANGUAGE_NAMES[locale] || locale.toUpperCase()}
-          </span>
-          <ChevronDown size={13} aria-hidden="true" />
-          {/*
-            Stretched across the whole pill so the icon, label and chevron are
-            all live targets. An inline select is only as wide as its text,
-            which left most of the control unclickable.
-          */}
-          <select
-            className="pm-language__select"
-            value={locale}
-            aria-label={labels.language}
-            onChange={(event) => setLocale(event.target.value as MenuLocale)}
-          >
-            {languages.map((language) => (
-              <option key={language} value={language}>
-                {LANGUAGE_NAMES[language] || language.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LanguageMenu
+          locale={locale}
+          languages={languages}
+          label={labels.language}
+          reduceMotion={reduceMotion}
+          onSelect={setLocale}
+        />
       </header>
 
       <main>
@@ -1057,11 +1391,6 @@ export function PublicMenuExperience({
               )}
             </div>
           </motion.div>
-          <div className="pm-hero-side-note" aria-hidden="true">
-            <span>ROASTED WITH CARE</span>
-            <i />
-            <span>DUHOK</span>
-          </div>
           <a className="pm-scroll-cue" href="#menu" aria-label={labels.explore}>
             <span>{labels.menu}</span>
             <i>
@@ -1138,17 +1467,6 @@ export function PublicMenuExperience({
                       onClick={() => scrollToCategory(category.id)}
                     >
                       {resolveText(category.name, locale, fallbackLocale)}
-                      {displayedActiveCategory === category.id ? (
-                        <motion.span
-                          className="pm-active-indicator"
-                          layoutId="active-menu-category"
-                          transition={{
-                            type: "spring",
-                            stiffness: 460,
-                            damping: 38,
-                          }}
-                        />
-                      ) : null}
                     </button>
                   ))}
                 </nav>
@@ -1219,6 +1537,24 @@ export function PublicMenuExperience({
                         <span className="pm-category-total">
                           {categoryItems.length}
                         </span>
+                        {/*
+                          The locale lives in component state rather than the
+                          URL, so it is carried across the navigation by hand —
+                          without it the category page would reopen in the
+                          menu's default language.
+                        */}
+                        <Link
+                          className="pm-category-see-all"
+                          href={`/category/${encodeURIComponent(category.id)}?lang=${locale}`}
+                          aria-label={`${labels.seeAll} — ${resolveText(
+                            category.name,
+                            locale,
+                            fallbackLocale,
+                          )}`}
+                        >
+                          {labels.seeAll}
+                          <ArrowUpRight size={14} aria-hidden="true" />
+                        </Link>
                       </motion.div>
                       <div className="pm-item-grid">
                         {categoryItems.map((item, index) => (
@@ -1439,30 +1775,16 @@ export function PublicMenuExperience({
         </section>
       </main>
 
-      <footer className="pm-footer">
-        <div className="pm-footer-mark" aria-hidden="true">
-          <Coffee size={23} strokeWidth={1.35} />
-        </div>
-        <div>
-          <a href="#top">{name}</a>
-          <p>{labels.madeWith}</p>
-        </div>
-        <div className="pm-footer-meta">
-          {menu.publishedAt ? (
-            <span>
-              ©{" "}
-              {new Date(menu.publishedAt).getFullYear() ||
-                new Date().getFullYear()}
-            </span>
-          ) : (
-            <span>© {new Date().getFullYear()}</span>
-          )}
-          <a href="#top">
-            {labels.backToTop}
-            <ArrowDown className="pm-arrow-up" size={15} />
-          </a>
-        </div>
-      </footer>
+      <SiteFooter
+        name={name}
+        labels={labels}
+        publishedAt={menu.publishedAt}
+        logoUrl={menu.business.logoUrl}
+        brandHref="#top"
+        menuHref="#menu"
+        visitHref="#visit"
+        backToTopHref="#top"
+      />
 
       <ItemDialog
         item={selectedItem}
