@@ -17,6 +17,10 @@ export const menuDriveSettingsSchema = z
     rootFolderId: driveFileIdSchema,
     draftMenuFileId: driveFileIdSchema,
     publishedMenuFileId: driveFileIdSchema,
+    publishedMenuZipFileId: driveFileIdSchema.optional(),
+    publishedMenuFolderId: driveFileIdSchema.optional(),
+    publishedAssetsFolderId: driveFileIdSchema.optional(),
+    publishedManifestFileId: driveFileIdSchema.optional(),
     imageRootFolderId: driveFileIdSchema,
     imageFolderIds: z
       .object({
@@ -26,6 +30,16 @@ export const menuDriveSettingsSchema = z
         items: driveFileIdSchema,
       })
       .strict(),
+    pendingAssetCleanupFileIds: z
+      .array(driveFileIdSchema)
+      .max(5_000)
+      .default([]),
+    pendingPublishedJsonSync: z.boolean().default(false),
+    pendingTrashFileIds: z
+      .array(driveFileIdSchema)
+      .max(5_000)
+      .default([]),
+    pendingManifestSync: z.boolean().default(false),
     createdAt: z.string().datetime({ offset: true }),
     updatedAt: z.string().datetime({ offset: true }),
   })
@@ -35,5 +49,7 @@ export type MenuDriveSettings = z.infer<typeof menuDriveSettingsSchema>;
 
 export interface MenuDriveSetup extends MenuDriveSettings {
   settingsFileId: string;
+  publishedMenuFolderId: string;
+  publishedAssetsFolderId: string;
+  publishedManifestFileId: string;
 }
-

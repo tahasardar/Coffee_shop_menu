@@ -1,8 +1,10 @@
-import { ArrowLeft, Coffee, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
-import { auth, signIn } from "@/auth";
-import { isAllowedAdminEmail } from "@/lib/auth/admin";
+import { auth, signIn, signOut } from "@/auth";
+import { isAuthorizedAdminUser } from "@/lib/auth/admin";
+import { safeInternalRedirect } from "@/lib/security/redirect";
 
 const errorCopy: Record<string, { title: string; description: string }> = {
   AccessDenied: {
@@ -47,7 +49,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       process.env.GOOGLE_CLIENT_ID &&
       process.env.GOOGLE_CLIENT_SECRET,
   );
-  const alreadyAuthorized = isAllowedAdminEmail(session?.user?.email);
+  const callbackPath = safeInternalRedirect(callbackUrl, "/admin");
+  const alreadyAuthorized = isAuthorizedAdminUser(session?.user);
+  const needsReconnect = Boolean(session?.user?.email) && !alreadyAuthorized;
 
   return (
     <main className="auth-shell">
@@ -61,11 +65,21 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <section className="auth-card" aria-labelledby="sign-in-title">
         <div className="auth-brand-mark" aria-hidden="true">
-          <Coffee size={29} strokeWidth={1.8} />
+          <Image
+            src="/images/daily-dose-logo.png"
+            alt=""
+            width={58}
+            height={58}
+            loading="eager"
+          />
         </div>
-        <p className="auth-eyebrow">Café workspace</p>
+        <p className="auth-eyebrow">Daily Dose Cafe workspace</p>
         <h1 id="sign-in-title">
-          {alreadyAuthorized ? "Welcome back" : "Manage your menu"}
+          {alreadyAuthorized
+            ? "Welcome back"
+            : needsReconnect
+              ? "Reconnect your session"
+              : "Manage your menu"}
         </h1>
         <p className="auth-lede">
           A private dashboard for your business profile, menu, images, and
@@ -91,18 +105,32 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         ) : null}
 
         {alreadyAuthorized ? (
-          <Link className="auth-primary-button" href="/admin">
+          <Link className="auth-primary-button" href={callbackPath}>
             Open dashboard
           </Link>
+        ) : needsReconnect ? (
+          <form
+            action={async () => {
+              "use server";
+              await signOut({
+                redirectTo: `/login?callbackUrl=${encodeURIComponent(callbackPath)}`,
+              });
+            }}
+          >
+            <p className="auth-note">
+              This session predates verified Google identity checks or uses a
+              different account. Reconnect once to continue securely.
+            </p>
+            <button className="auth-primary-button" type="submit">
+              Reconnect Google session
+            </button>
+          </form>
         ) : (
           <form
             action={async () => {
               "use server";
               await signIn("google", {
-                redirectTo:
-                  callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
-                    ? callbackUrl
-                    : "/admin",
+                redirectTo: callbackPath,
               });
             }}
           >
@@ -145,4 +173,3 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     </main>
   );
 }
-

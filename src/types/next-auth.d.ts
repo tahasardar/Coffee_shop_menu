@@ -19,6 +19,7 @@ declare module "next-auth/jwt" {
     accessToken?: string;
     accessTokenExpiresAt?: number;
     refreshToken?: string;
+    googleEmailVerified?: boolean;
     authError?:
       | "MissingRefreshToken"
       | "MissingGoogleConfiguration"
@@ -26,4 +27,3 @@ declare module "next-auth/jwt" {
       | "TokenRefreshFailed";
   }
 }
-

@@ -5,7 +5,59 @@ import { useRef, useState } from "react";
 import { Button, IconButton } from "./ui";
 
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
+const MAX_REQUEST_BYTES = 3_800_000;
+
+async function canvasBlob(
+  canvas: HTMLCanvasElement,
+  quality: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) =>
+        blob
+          ? resolve(blob)
+          : reject(new Error("The browser could not compress this image.")),
+      "image/webp",
+      quality,
+    );
+  });
+}
+
+async function prepareUpload(file: File): Promise<File> {
+  if (file.size <= MAX_REQUEST_BYTES) return file;
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    let scale = Math.min(1, 2_400 / Math.max(bitmap.width, bitmap.height));
+    for (const quality of [0.84, 0.74, 0.64]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        throw new Error("The browser could not prepare this image.");
+      }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const compressed = await canvasBlob(canvas, quality);
+      if (compressed.size <= MAX_REQUEST_BYTES) {
+        const baseName =
+          file.name.replace(/\.(?:jpe?g|png|webp)$/i, "") || "menu-image";
+        return new File([compressed], `${baseName}.webp`, {
+          type: "image/webp",
+          lastModified: Date.now(),
+        });
+      }
+      scale *= 0.8;
+    }
+  } finally {
+    bitmap.close();
+  }
+
+  throw new Error(
+    "This image is still too large after compression. Choose a smaller image.",
+  );
+}
 
 export function ImageUploader({
   label,
@@ -46,8 +98,8 @@ export function ImageUploader({
       setError("Choose a JPEG, PNG, or WebP image.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError("Images must be smaller than 8 MB.");
+    if (file.size > MAX_SOURCE_BYTES) {
+      setError("Images must be smaller than 12 MB.");
       return;
     }
 
@@ -60,8 +112,9 @@ export function ImageUploader({
     );
 
     try {
+      const uploadFile = await prepareUpload(file);
       const body = new FormData();
-      body.append("file", file);
+      body.append("file", uploadFile);
       body.append("kind", kind);
       const response = await fetch("/api/drive/assets", {
         method: "POST",

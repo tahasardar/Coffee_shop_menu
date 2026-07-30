@@ -1,4 +1,5 @@
 import { assertSameOriginMutation } from "@/lib/security/request";
+import { DriveError } from "@/lib/drive/errors";
 import {
   getRequestDriveContext,
   privateApiErrorResponse,
@@ -14,9 +15,18 @@ export async function GET(request: Request) {
   try {
     const { service } = await getRequestDriveContext(request);
     const setup = await requireDriveSetup(service);
-    const draft = await service.loadDraft(setup.draftMenuFileId);
-    return Response.json(draft, {
-      headers: { "cache-control": "private, no-store" },
+    const [snapshot, versions] = await Promise.all([
+      service.loadDraftSnapshot(setup.draftMenuFileId),
+      service.getSetupFileVersions(setup),
+    ]);
+    return Response.json(snapshot.draft, {
+      headers: {
+        "cache-control": "private, no-store",
+        etag: snapshot.file.etag!,
+        "x-published-etag": versions.publishedZipFile.etag!,
+        "x-published-zip-etag": versions.publishedZipFile.etag!,
+        "x-published-json-etag": versions.publishedFile.etag!,
+      },
     });
   } catch (error) {
     return privateApiErrorResponse(error);
@@ -26,6 +36,14 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     assertSameOriginMutation(request);
+    const { service } = await getRequestDriveContext(request);
+    const setup = await requireDriveSetup(service);
+    const expectedEtag = request.headers.get("if-match");
+    if (!expectedEtag) {
+      throw new DriveError("precondition_required", {
+        message: "Reload the Drive draft before saving.",
+      });
+    }
     const declaredSize = Number(request.headers.get("content-length"));
     if (Number.isFinite(declaredSize) && declaredSize > MAX_DRAFT_BYTES) {
       return Response.json(
@@ -53,10 +71,8 @@ export async function PUT(request: Request) {
     }
 
     const input = JSON.parse(text) as unknown;
-    const { service } = await getRequestDriveContext(request);
-    const setup = await requireDriveSetup(service);
     const file = await service.saveDraft(setup.draftMenuFileId, input, {
-      expectedEtag: request.headers.get("if-match") ?? undefined,
+      expectedEtag,
     });
 
     return Response.json(
@@ -68,6 +84,7 @@ export async function PUT(request: Request) {
       {
         headers: {
           "cache-control": "no-store",
+          ...(file.etag ? { "x-draft-etag": file.etag } : {}),
           ...(file.etag ? { etag: file.etag } : {}),
         },
       },
@@ -76,4 +93,3 @@ export async function PUT(request: Request) {
     return privateApiErrorResponse(error);
   }
 }
-

@@ -47,6 +47,7 @@ const driveStatus: Record<DriveError["code"], number> = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  precondition_required: 428,
   rate_limited: 429,
   quota_exceeded: 507,
   invalid_response: 502,

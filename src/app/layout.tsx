@@ -1,19 +1,27 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 
 import "./globals.css";
+
+const rabar = localFont({
+  src: "../../assets/fonts/rabar.ttf",
+  display: "swap",
+  style: "normal",
+  variable: "--font-rabar",
+  weight: "400",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   ),
   title: {
-    default: "Serein Café — Digital Menu",
-    template: "%s · Serein Café",
+    default: "Daily Dose Cafe",
+    template: "%s · Daily Dose Cafe",
   },
-  description:
-    "Explore Serein Café’s seasonal coffee, cold drinks, bakery, and dessert menu.",
-  applicationName: "Café Digital Menu",
+  description: "Browse the latest published café menu.",
+  applicationName: "Daily Dose Cafe",
   robots: {
     index: true,
     follow: true,
@@ -26,7 +34,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      className={rabar.variable}
+      data-scroll-behavior="smooth"
+      lang="en"
+      suppressHydrationWarning
+    >
       <body>
         {children}
         <Toaster

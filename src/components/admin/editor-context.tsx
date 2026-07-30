@@ -14,6 +14,7 @@ import type { MenuDraft, PublicMenu } from "@/lib/menu/types";
 import { mockDraftMenu } from "@/lib/menu/mock-data";
 import { draftMenuSchema, publicMenuSchema } from "@/lib/menu/schemas";
 import { sanitizeForPublish } from "@/lib/menu/sanitize";
+import { migrateUntouchedLegacyDemoDraft } from "@/lib/menu/legacy-draft-migration";
 
 export type SaveState = "saved" | "unsaved" | "saving" | "error";
 export type DriveStatus = "connected" | "checking" | "disconnected";
@@ -49,6 +50,7 @@ type AdminEditorContextValue = {
   publishedRevision: number;
   lastPublishedAt: Date | null;
   publishedFileId: string | null;
+  publishedZipFileId: string | null;
   publishing: boolean;
   validateForPublish: () => PublishIssue[];
   publishDraft: () => Promise<PublishResult>;
@@ -60,12 +62,15 @@ const DRAFT_STORAGE_KEY = "menu-studio:draft:v1";
 const META_STORAGE_KEY = "menu-studio:publish-meta:v1";
 const DRIVE_STORAGE_KEY = "menu-studio:drive-state:v1";
 const STORAGE_MODE_KEY = "menu-studio:storage-mode:v1";
-
 type DriveStatusResponse = {
   connected?: boolean;
   configured?: boolean;
   publishedMenuFileId?: string | null;
+  publishedMenuZipFileId?: string | null;
   environmentFileId?: string | null;
+  environmentZipFileId?: string | null;
+  draftEtag?: string | null;
+  publishedEtag?: string | null;
 };
 
 function cloneDraft(value: MenuDraft): MenuDraft {
@@ -88,37 +93,55 @@ function issuesFromUnknown(error: unknown): PublishIssue[] {
   return [{ path: "menu", message: "The menu could not be validated." }];
 }
 
-async function saveDraftRemotely(draft: MenuDraft) {
+async function saveDraftRemotely(
+  draft: MenuDraft,
+  expectedEtag: string | null,
+): Promise<string> {
+  if (!expectedEtag) {
+    throw new Error(
+      "Reload the Google Drive draft before saving so concurrent edits are not overwritten.",
+    );
+  }
   const response = await fetch("/api/drive/draft", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "if-match": expectedEtag,
+    },
     body: JSON.stringify(draft),
   });
+  const body = (await response.json().catch(() => ({}))) as {
+    etag?: string | null;
+    error?: { message?: string };
+  };
 
   if (response.status === 404 || response.status === 405) {
     throw new Error("The Google Drive draft route is unavailable.");
   }
   if (!response.ok) {
-    const detail = await response
-      .json()
-      .then(
-        (body: { error?: { message?: string } }) => body.error?.message,
-      )
-      .catch(() => null);
     throw new Error(
       response.status === 401 || response.status === 403
         ? "Google Drive authorization is required."
-        : detail || "Google Drive could not save the draft.",
+        : body.error?.message || "Google Drive could not save the draft.",
     );
   }
+  const nextEtag = response.headers.get("etag") ?? body.etag;
+  if (!nextEtag) {
+    throw new Error(
+      "Google Drive saved the draft without returning a version identifier.",
+    );
+  }
+  return nextEtag;
 }
 
 export function AdminEditorProvider({
   children,
   publishedFileId: initialPublishedFileId = null,
+  publishedZipFileId: initialPublishedZipFileId = null,
 }: {
   children: ReactNode;
   publishedFileId?: string | null;
+  publishedZipFileId?: string | null;
 }) {
   const [draft, setDraft] = useState<MenuDraft>(() => cloneDraft(mockDraftMenu));
   const [hydrated, setHydrated] = useState(false);
@@ -130,12 +153,34 @@ export function AdminEditorProvider({
   const [publishedFileId, setPublishedFileId] = useState<string | null>(
     initialPublishedFileId,
   );
+  const [publishedZipFileId, setPublishedZipFileId] =
+    useState<string | null>(initialPublishedZipFileId);
   const [publishedRevision, setPublishedRevision] = useState(0);
   const [lastPublishedAt, setLastPublishedAt] = useState<Date | null>(null);
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const changeVersion = useRef(0);
   const storageMode = useRef<"local" | "drive">("local");
+  const draftEtag = useRef<string | null>(null);
+  const publishedEtag = useRef<string | null>(null);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const publishingRef = useRef(false);
+
+  const saveDriveDraft = useCallback(
+    async (snapshot: MenuDraft): Promise<void> => {
+      const operation = saveChain.current
+        .catch(() => undefined)
+        .then(async () => {
+          draftEtag.current = await saveDraftRemotely(
+            snapshot,
+            draftEtag.current,
+          );
+        });
+      saveChain.current = operation;
+      await operation;
+    },
+    [],
+  );
 
   useEffect(() => {
     function applyDraft(nextDraft: MenuDraft) {
@@ -152,11 +197,25 @@ export function AdminEditorProvider({
 
     function hydrateLocalDraft() {
       storageMode.current = "local";
+      draftEtag.current = null;
+      publishedEtag.current = null;
       window.localStorage.setItem(STORAGE_MODE_KEY, "local");
       const storedDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       if (storedDraft) {
         const result = draftMenuSchema.safeParse(JSON.parse(storedDraft));
-        if (result.success) applyDraft(result.data);
+        if (result.success) {
+          const nextDraft = migrateUntouchedLegacyDemoDraft(
+            result.data,
+          );
+          if (nextDraft !== result.data) {
+            window.localStorage.setItem(
+              DRAFT_STORAGE_KEY,
+              JSON.stringify(nextDraft),
+            );
+            window.localStorage.removeItem(META_STORAGE_KEY);
+          }
+          applyDraft(nextDraft);
+        }
       }
 
       const storedMeta = window.localStorage.getItem(META_STORAGE_KEY);
@@ -190,6 +249,13 @@ export function AdminEditorProvider({
               status.environmentFileId ??
               initialPublishedFileId,
           );
+          setPublishedZipFileId(
+            status.publishedMenuZipFileId ??
+              status.environmentZipFileId ??
+              initialPublishedZipFileId,
+          );
+          draftEtag.current = status.draftEtag ?? null;
+          publishedEtag.current = status.publishedEtag ?? null;
 
           if (status.connected !== false && status.configured) {
             const draftResponse = await fetch("/api/drive/draft", {
@@ -198,6 +264,16 @@ export function AdminEditorProvider({
             if (!draftResponse.ok) {
               throw new Error("The private Drive draft could not be loaded.");
             }
+            const loadedDraftEtag = draftResponse.headers.get("etag");
+            const loadedPublishedEtag =
+              draftResponse.headers.get("x-published-etag");
+            if (!loadedDraftEtag || !loadedPublishedEtag) {
+              throw new Error(
+                "Google Drive did not return menu version identifiers.",
+              );
+            }
+            draftEtag.current = loadedDraftEtag;
+            publishedEtag.current = loadedPublishedEtag;
             const result = draftMenuSchema.safeParse(
               (await draftResponse.json()) as unknown,
             );
@@ -205,6 +281,12 @@ export function AdminEditorProvider({
               throw new Error("The private Drive draft is invalid.");
             }
             let nextDraft = result.data;
+            const migratedDraft =
+              migrateUntouchedLegacyDemoDraft(nextDraft);
+            if (migratedDraft !== nextDraft) {
+              nextDraft = migratedDraft;
+              await saveDriveDraft(nextDraft);
+            }
             const pendingLocal = window.localStorage.getItem(DRAFT_STORAGE_KEY);
             if (previousMode !== "drive" && pendingLocal) {
               const localResult = draftMenuSchema.safeParse(
@@ -212,10 +294,10 @@ export function AdminEditorProvider({
               );
               if (
                 localResult.success &&
-                new Date(localResult.data.updatedAt).getTime() >
+                  new Date(localResult.data.updatedAt).getTime() >
                   new Date(nextDraft.updatedAt).getTime()
               ) {
-                await saveDraftRemotely(localResult.data);
+                await saveDriveDraft(localResult.data);
                 nextDraft = localResult.data;
               }
             }
@@ -252,14 +334,14 @@ export function AdminEditorProvider({
     }
 
     void hydrateWorkspace();
-  }, [initialPublishedFileId]);
+  }, [initialPublishedFileId, initialPublishedZipFileId, saveDriveDraft]);
 
   const persistDraft = useCallback(
     async (snapshot: MenuDraft, version: number) => {
       setSaveState("saving");
       try {
         if (storageMode.current === "drive") {
-          await saveDraftRemotely(snapshot);
+          await saveDriveDraft(snapshot);
           window.localStorage.removeItem(DRAFT_STORAGE_KEY);
         } else {
           window.localStorage.setItem(
@@ -282,17 +364,18 @@ export function AdminEditorProvider({
         }
       }
     },
-    [],
+    [saveDriveDraft],
   );
 
   useEffect(() => {
-    if (!hydrated || saveState !== "unsaved") return;
+    if (!hydrated || publishing || saveState !== "unsaved") return;
     const version = changeVersion.current;
     const timeout = window.setTimeout(() => {
+      if (publishingRef.current) return;
       void persistDraft(draft, version);
     }, 850);
     return () => window.clearTimeout(timeout);
-  }, [draft, hydrated, persistDraft, saveState]);
+  }, [draft, hydrated, persistDraft, publishing, saveState]);
 
   useEffect(() => {
     const warnOnExit = (event: BeforeUnloadEvent) => {
@@ -353,9 +436,21 @@ export function AdminEditorProvider({
           status.environmentFileId ??
           initialPublishedFileId,
       );
+      setPublishedZipFileId(
+        status.publishedMenuZipFileId ??
+          status.environmentZipFileId ??
+          initialPublishedZipFileId,
+      );
       if (connected && status.configured) {
+        if (!status.draftEtag || !status.publishedEtag) {
+          throw new Error(
+            "Google Drive did not return menu version identifiers.",
+          );
+        }
+        draftEtag.current = status.draftEtag;
+        publishedEtag.current = status.publishedEtag;
         if (storageMode.current === "local") {
-          await saveDraftRemotely(draft);
+          await saveDriveDraft(draft);
         }
         storageMode.current = "drive";
         window.localStorage.setItem(STORAGE_MODE_KEY, "drive");
@@ -364,7 +459,13 @@ export function AdminEditorProvider({
     } catch {
       setDriveStatus("disconnected");
     }
-  }, [draft, initialPublishedFileId, setDriveStatus]);
+  }, [
+    draft,
+    initialPublishedFileId,
+    initialPublishedZipFileId,
+    saveDriveDraft,
+    setDriveStatus,
+  ]);
 
   const setupDrive = useCallback(async (): Promise<DriveSetupResult> => {
     setDriveStatusState("checking");
@@ -373,9 +474,18 @@ export function AdminEditorProvider({
       const response = await fetch("/api/drive/setup", { method: "POST" });
       const body = (await response.json().catch(() => ({}))) as {
         publishedMenuFileId?: string;
+        publishedMenuZipFileId?: string;
+        draftEtag?: string;
+        publishedEtag?: string;
         error?: { message?: string };
       };
-      if (!response.ok || !body.publishedMenuFileId) {
+      if (
+        !response.ok ||
+        !body.publishedMenuFileId ||
+        !body.publishedMenuZipFileId ||
+        !body.draftEtag ||
+        !body.publishedEtag
+      ) {
         setDriveStatusState(
           response.status === 401 || response.status === 403
             ? "disconnected"
@@ -393,7 +503,10 @@ export function AdminEditorProvider({
       setDriveStatus("connected");
       setDriveConfigured(true);
       setPublishedFileId(body.publishedMenuFileId);
-      await saveDraftRemotely(draft);
+      setPublishedZipFileId(body.publishedMenuZipFileId);
+      draftEtag.current = body.draftEtag;
+      publishedEtag.current = body.publishedEtag;
+      await saveDriveDraft(draft);
       storageMode.current = "drive";
       window.localStorage.setItem(STORAGE_MODE_KEY, "drive");
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -411,7 +524,7 @@ export function AdminEditorProvider({
             : "The Google Drive workspace could not be created.",
       };
     }
-  }, [draft, setDriveStatus]);
+  }, [draft, saveDriveDraft, setDriveStatus]);
 
   const buildPublicMenu = useCallback((): PublicMenu => {
     const draftResult = draftMenuSchema.safeParse(draft);
@@ -432,7 +545,9 @@ export function AdminEditorProvider({
   }, [buildPublicMenu]);
 
   const publishDraft = useCallback(async (): Promise<PublishResult> => {
+    publishingRef.current = true;
     setPublishing(true);
+    const versionAtPublish = changeVersion.current;
     try {
       const publicMenu = buildPublicMenu();
       let nextRevision = Math.max(
@@ -440,49 +555,86 @@ export function AdminEditorProvider({
         Number(publicMenu.revision || 0) + 1,
       );
       let publishedAt = new Date().toISOString();
+      await saveChain.current;
+      const expectedDraftEtag = draftEtag.current;
+      const expectedPublishedEtag = publishedEtag.current;
+      if (!expectedDraftEtag || !expectedPublishedEtag) {
+        throw new Error(
+          "Reload the Google Drive draft before publishing so concurrent edits are not overwritten.",
+        );
+      }
 
       const response = await fetch("/api/drive/publish", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "x-draft-etag": expectedDraftEtag,
+          "x-published-etag": expectedPublishedEtag,
+        },
         body: JSON.stringify(draft),
       });
-      if (!response.ok) {
-        const detail = await response
-          .json()
-          .then(
-            (body: { error?: { message?: string } }) =>
-              body.error?.message,
-          )
-          .catch(() => null);
-        throw new Error(
-          response.status === 401 || response.status === 403
-            ? "Reconnect Google Drive before publishing."
-            : detail ||
-                "Publishing failed. Your current live menu was not changed.",
-        );
-      }
-      const serverResult = (await response.json()) as {
+      const serverResult = (await response.json().catch(() => ({}))) as {
         revision?: number;
         publishedAt?: string;
         publishedMenuFileId?: string;
+        publishedMenuZipFileId?: string;
+        draftSynchronized?: boolean;
+        draftEtag?: string | null;
+        publishedEtag?: string | null;
+        error?: { message?: string };
       };
+      if (!response.ok) {
+        throw new Error(
+          response.status === 401 || response.status === 403
+            ? "Reconnect Google Drive before publishing."
+            : serverResult.error?.message ||
+                "Publishing could not be confirmed. Reload the menu before retrying.",
+        );
+      }
       nextRevision = serverResult.revision ?? nextRevision;
       publishedAt = serverResult.publishedAt ?? publishedAt;
       if (serverResult.publishedMenuFileId) {
         setPublishedFileId(serverResult.publishedMenuFileId);
       }
+      if (serverResult.publishedMenuZipFileId) {
+        setPublishedZipFileId(serverResult.publishedMenuZipFileId);
+      }
+      publishedEtag.current =
+        response.headers.get("x-published-etag") ??
+        serverResult.publishedEtag ??
+        null;
+      const nextDraftEtag =
+        response.headers.get("x-draft-etag") ??
+        serverResult.draftEtag ??
+        null;
+      const draftSynchronized =
+        serverResult.draftSynchronized !== false &&
+        Boolean(nextDraftEtag);
+      draftEtag.current = draftSynchronized ? nextDraftEtag : null;
       storageMode.current = "drive";
       window.localStorage.setItem(STORAGE_MODE_KEY, "drive");
 
+      const changedDuringPublish =
+        versionAtPublish !== changeVersion.current;
       setPublishedRevision(nextRevision);
       setLastPublishedAt(new Date(publishedAt));
-      setHasUnpublishedChanges(false);
+      setHasUnpublishedChanges(
+        changedDuringPublish || !draftSynchronized,
+      );
+      if (!draftSynchronized) {
+        setSaveState("error");
+      } else if (!changedDuringPublish) {
+        setSaveState("saved");
+        setLastSavedAt(new Date());
+      }
       setDraft((current) => {
         const publishedDraft = {
           ...current,
           revision: nextRevision,
           publishedAt,
-          updatedAt: publishedAt,
+          updatedAt: changedDuringPublish
+            ? current.updatedAt
+            : publishedAt,
         };
         if (storageMode.current === "local") {
           window.localStorage.setItem(
@@ -507,9 +659,10 @@ export function AdminEditorProvider({
         message:
           error instanceof Error
             ? error.message
-            : "Publishing failed. Your current live menu was not changed.",
+            : "Publishing could not be confirmed. Reload the menu before retrying.",
       };
     } finally {
+      publishingRef.current = false;
       setPublishing(false);
     }
   }, [buildPublicMenu, draft, publishedRevision]);
@@ -531,6 +684,7 @@ export function AdminEditorProvider({
       publishedRevision,
       lastPublishedAt,
       publishedFileId,
+      publishedZipFileId,
       publishing,
       validateForPublish,
       publishDraft,
@@ -551,6 +705,7 @@ export function AdminEditorProvider({
       publishedRevision,
       lastPublishedAt,
       publishedFileId,
+      publishedZipFileId,
       publishing,
       validateForPublish,
       publishDraft,

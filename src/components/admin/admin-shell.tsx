@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -17,7 +18,6 @@ import {
   Settings,
   Shapes,
   ShoppingBag,
-  Sparkles,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -85,11 +85,17 @@ function SidebarContent({
     <>
       <Link href="/admin" className="admin-brand" onClick={onNavigate}>
         <span className="admin-brand__mark" aria-hidden="true">
-          <Sparkles size={19} />
+          <Image
+            src="/images/daily-dose-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            loading="eager"
+          />
         </span>
         <span>
-          <strong>Menu Studio</strong>
-          <small>Café workspace</small>
+          <strong>Daily Dose Cafe</strong>
+          <small>Menu workspace</small>
         </span>
       </Link>
 
@@ -236,7 +242,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="admin-app">
-      <aside className="admin-sidebar">
+      <aside className="admin-sidebar" aria-label="Dashboard sidebar">
         <SidebarContent pathname={pathname} />
       </aside>
 

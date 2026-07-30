@@ -1,11 +1,15 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 
-import { isAllowedAdminEmail } from "@/lib/auth/admin";
 import {
-  hasUsableAccessToken,
-  refreshGoogleAccessToken,
-} from "@/lib/auth/refresh-token";
+  getVerifiedGoogleEmail,
+  isAllowedAdminEmail,
+  isAllowedVerifiedGoogleProfile,
+} from "@/lib/auth/admin";
+import {
+  applySignedAuthTokenUpdate,
+  type SignedAuthTokenUpdate,
+} from "@/lib/auth/token-update";
 import { isLocalMockStorage } from "@/lib/storage-mode";
 
 const GOOGLE_SCOPES = [
@@ -15,6 +19,12 @@ const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/drive.file",
 ].join(" ");
 
+const authSecret =
+  process.env.AUTH_SECRET ??
+  (isLocalMockStorage()
+    ? "local-mock-session-secret-not-for-production"
+    : undefined);
+
 export const {
   handlers,
   auth,
@@ -23,7 +33,10 @@ export const {
   unstable_update: updateSession,
 } = NextAuth({
   trustHost: true,
-  secret: process.env.AUTH_SECRET,
+  // Auth.js still initializes in local mock mode even though OAuth is bypassed.
+  // A deterministic development-only secret avoids noisy MissingSecret errors;
+  // Drive mode and every production build still require AUTH_SECRET.
+  secret: authSecret,
   session: {
     strategy: "jwt",
     maxAge: 8 * 60 * 60,
@@ -48,11 +61,12 @@ export const {
     error: "/login",
   },
   callbacks: {
-    async signIn({ user, profile }) {
-      return isAllowedAdminEmail(profile?.email ?? user.email);
+    async signIn({ profile }) {
+      return isAllowedVerifiedGoogleProfile(profile);
     },
-    async jwt({ token, account, profile }) {
+    async jwt({ token, account, profile, trigger, session }) {
       if (account) {
+        const verifiedEmail = getVerifiedGoogleEmail(profile);
         return {
           ...token,
           accessToken: account.access_token,
@@ -60,21 +74,34 @@ export const {
             ? account.expires_at * 1_000
             : Date.now() + 3_600_000,
           refreshToken: account.refresh_token ?? token.refreshToken,
-          email: profile?.email ?? token.email,
+          email: verifiedEmail ?? token.email,
+          googleEmailVerified: Boolean(verifiedEmail),
           authError: undefined,
         };
       }
 
-      if (hasUsableAccessToken(token)) {
-        return token;
+      if (trigger === "update" && session) {
+        const updatedToken = await applySignedAuthTokenUpdate(
+          token,
+          (session as { internalAuthTokenUpdate?: SignedAuthTokenUpdate })
+            .internalAuthTokenUpdate,
+          authSecret,
+        );
+        if (updatedToken) {
+          return updatedToken;
+        }
       }
 
-      return refreshGoogleAccessToken(token);
+      // Session reads are intentionally side-effect free. Drive API requests
+      // refresh once and persist the result through the signed update above.
+      return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub ?? "";
-        session.user.isAdmin = isAllowedAdminEmail(session.user.email);
+        session.user.isAdmin =
+          token.googleEmailVerified === true &&
+          isAllowedAdminEmail(session.user.email);
       }
       session.authError = token.authError;
 

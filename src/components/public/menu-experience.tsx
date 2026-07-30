@@ -5,7 +5,6 @@ import {
   ArrowDown,
   ArrowUpRight,
   AtSign,
-  Check,
   ChevronDown,
   Clock3,
   Coffee,
@@ -42,7 +41,6 @@ import {
 
 type PublicMenuExperienceProps = {
   initialMenu: unknown;
-  loadError?: boolean;
 };
 
 type Labels = {
@@ -91,7 +89,6 @@ type Labels = {
   getDirections: string;
   follow: string;
   language: string;
-  liveFallback: string;
   backToTop: string;
   madeWith: string;
 };
@@ -145,7 +142,6 @@ const LABELS: Record<MenuLocale, Labels> = {
     getDirections: "Open in Maps",
     follow: "Follow along",
     language: "Language",
-    liveFallback: "We’re showing our latest saved menu.",
     backToTop: "Back to top",
     madeWith: "Coffee, made thoughtfully.",
   },
@@ -195,7 +191,6 @@ const LABELS: Record<MenuLocale, Labels> = {
     getDirections: "فتح الخريطة",
     follow: "تابعنا",
     language: "اللغة",
-    liveFallback: "نعرض أحدث نسخة محفوظة من القائمة.",
     backToTop: "العودة للأعلى",
     madeWith: "قهوة محضّرة بعناية.",
   },
@@ -245,7 +240,6 @@ const LABELS: Record<MenuLocale, Labels> = {
     getDirections: "کردنەوە لە نەخشە",
     follow: "بەدواماندا بن",
     language: "زمان",
-    liveFallback: "نوێترین مێنیوی پاشەکەوتکراو پیشان دەدەین.",
     backToTop: "گەڕانەوە بۆ سەرەوە",
     madeWith: "قاوە، بە وریاییەوە دروستکراوە.",
   },
@@ -743,7 +737,6 @@ function OpeningHoursPanel({
 
 export function PublicMenuExperience({
   initialMenu,
-  loadError = false,
 }: PublicMenuExperienceProps) {
   const menu = useMemo(() => normalizePublicMenu(initialMenu), [initialMenu]);
   const [locale, setLocale] = useState<MenuLocale>(() => {
@@ -930,6 +923,7 @@ export function PublicMenuExperience({
                 src={menu.business.logoUrl}
                 alt=""
                 fill
+                loading="eager"
                 sizes="42px"
                 unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
               />
@@ -996,6 +990,7 @@ export function PublicMenuExperience({
                   src={menu.business.logoUrl}
                   alt=""
                   fill
+                  loading="eager"
                   sizes="76px"
                   unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
                 />
@@ -1040,7 +1035,7 @@ export function PublicMenuExperience({
           <div className="pm-hero-side-note" aria-hidden="true">
             <span>ROASTED WITH CARE</span>
             <i />
-            <span>EST. 2020</span>
+            <span>DUHOK</span>
           </div>
           <a className="pm-scroll-cue" href="#menu" aria-label={labels.explore}>
             <span>{labels.menu}</span>
@@ -1095,15 +1090,6 @@ export function PublicMenuExperience({
               </AnimatePresence>
             </motion.div>
           </div>
-
-          {loadError ? (
-            <div className="pm-notice" role="status">
-              <span>
-                <Check size={15} />
-              </span>
-              {labels.liveFallback}
-            </div>
-          ) : null}
 
           {hasMenu ? (
             <>

@@ -7,6 +7,24 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("serves the same validated public payload through the JSON endpoint", async ({
+  request,
+}) => {
+  const response = await request.get("/api/public/menu");
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("application/json");
+  expect(response.headers()["cache-control"]).toContain("s-maxage=60");
+  const menu = (await response.json()) as {
+    schemaVersion: number;
+    revision: number;
+    business: { name: Record<string, string> };
+  };
+  expect(menu.schemaVersion).toBe(1);
+  expect(menu.revision).toBeGreaterThan(0);
+  expect(menu.business.name.en).toBe("Daily Dose Cafe");
+});
+
 test("renders the public menu at the configured desktop and mobile viewport", async ({
   page,
 }, testInfo) => {
@@ -15,11 +33,11 @@ test("renders the public menu at the configured desktop and mobile viewport", as
   await expect(page).toHaveTitle(/Digital Menu/);
   await expect(page.locator(".public-menu")).toHaveAttribute("dir", "ltr");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Mēz Café" }),
+    page.getByRole("heading", { level: 1, name: "Daily Dose Cafe" }),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Thoughtful coffee, warm pastry, and a little pause in Baghdad.",
+      "Your daily coffee, fresh pastry, and a welcoming pause in Duhok.",
     ),
   ).toBeVisible();
   await expect(
@@ -154,7 +172,7 @@ test("switches to Arabic RTL and has no automatically detectable accessibility v
   await expect(menu).toHaveAttribute("dir", "rtl");
   await expect(menu).toHaveAttribute("lang", "ar");
   await expect(
-    page.getByRole("heading", { level: 1, name: "مقهى ميز" }),
+    page.getByRole("heading", { level: 1, name: "مقهى ديلي دوز" }),
   ).toBeVisible();
   await expect(
     page.getByRole("searchbox", { name: "البحث في القائمة" }),

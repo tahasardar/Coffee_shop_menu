@@ -5,6 +5,7 @@ import {
   Cloud,
   Copy,
   ExternalLink,
+  FileArchive,
   FileJson2,
   Folder,
   ImageIcon,
@@ -17,6 +18,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useAdminEditor } from "@/components/admin/editor-context";
 import {
   Badge,
@@ -37,6 +39,7 @@ export default function SettingsPage() {
     lastSavedAt,
     publishedRevision,
     publishedFileId,
+    publishedZipFileId,
     resetDraft,
   } = useAdminEditor();
   const [setupState, setSetupState] = useState<
@@ -45,8 +48,15 @@ export default function SettingsPage() {
     | { status: "success" }
     | { status: "error"; message: string }
   >({ status: "idle" });
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<
+    "zip" | "zip-link" | "json" | null
+  >(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const publishedZipShareUrl = publishedZipFileId
+    ? `https://drive.google.com/file/d/${encodeURIComponent(
+        publishedZipFileId,
+      )}/view?usp=sharing`
+    : null;
 
   function reconnect() {
     const callback = encodeURIComponent("/admin/settings");
@@ -63,11 +73,18 @@ export default function SettingsPage() {
     );
   }
 
-  async function copyFileId() {
-    if (!publishedFileId) return;
-    await navigator.clipboard.writeText(publishedFileId);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+  async function copyFileId(
+    value: string | null,
+    target: "zip" | "zip-link" | "json",
+  ) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(target);
+      window.setTimeout(() => setCopied(null), 1600);
+    } catch {
+      toast.error("Clipboard access was blocked. Select and copy the value.");
+    }
   }
 
   return (
@@ -75,7 +92,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Workspace settings"
         title="Google Drive & settings"
-        description="Manage the private Drive connection that stores your menu, images, drafts, and stable published file."
+        description="Manage the private Drive connection that stores your menu, images, drafts, and stable published bundle."
         actions={
           <Button
             variant="secondary"
@@ -118,7 +135,7 @@ export default function SettingsPage() {
                   {driveStatus === "connected"
                     ? driveConfigured
                       ? "Draft autosave and publishing permissions are available."
-                      : "Create the app-owned folder and stable public menu file to begin."
+                      : "Create the app-owned folder and stable public menu files to begin."
                     : driveStatus === "checking"
                       ? "Verifying access to app-created files."
                       : "Access may have expired or been revoked. Existing files are not deleted."}
@@ -159,7 +176,7 @@ export default function SettingsPage() {
               <div style={{ marginTop: 13 }}>
                 <Callout tone="success" title="Drive workspace created">
                   Your current draft is now stored in the app-owned folder. Copy
-                  the stable published file ID below into Vercel.
+                  the stable published ZIP file ID below into Vercel.
                 </Callout>
               </div>
             ) : null}
@@ -204,7 +221,7 @@ export default function SettingsPage() {
           <Panel>
             <PanelHeader
               title="App-created files"
-              description="Only the published JSON and referenced published images receive public read access."
+              description="Only the published bundle, its compatibility backup, and referenced images receive public read access."
               action={
                 <Badge tone="success">
                   <ShieldCheck size={12} />
@@ -246,13 +263,23 @@ export default function SettingsPage() {
               </div>
               <div className="admin-drive-file">
                 <span>
+                  <FileArchive size={15} />
+                </span>
+                <span>
+                  <strong>published-menu.zip</strong>
+                  <small>Primary public bundle read by the website</small>
+                </span>
+                <Badge tone="success">Public read</Badge>
+              </div>
+              <div className="admin-drive-file">
+                <span>
                   <FileJson2 size={15} />
                 </span>
                 <span>
                   <strong>published-menu.json</strong>
-                  <small>Sanitized menu read by public visitors</small>
+                  <small>Compatibility backup for earlier deployments</small>
                 </span>
-                <Badge tone="success">Public read</Badge>
+                <Badge tone="info">Backup</Badge>
               </div>
               <div className="admin-drive-file">
                 <span>
@@ -276,33 +303,81 @@ export default function SettingsPage() {
           <Panel>
             <PanelHeader
               title="Published menu bootstrap"
-              description="The public website needs one permanent Drive file ID in Vercel."
+              description="The public website needs the permanent published-menu.zip Drive file ID in Vercel."
             />
-            <Callout tone="info" title="The file ID stays stable">
-              Every publish updates the contents of the existing file. Do not create
-              a new environment value for later revisions.
+            <Callout tone="info" title="The ZIP file ID stays stable">
+              Every publish updates the existing ZIP bundle in place. The JSON
+              file remains available as a compatibility backup.
             </Callout>
-            <div className="admin-file-id-box">
-              <span>
-                <small>Published menu file ID</small>
-                <code>{publishedFileId || "Not created or configured yet"}</code>
-              </span>
-              <Button
-                variant="secondary"
-                size="small"
-                onClick={() => void copyFileId()}
-                disabled={!publishedFileId}
-              >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? "Copied" : "Copy"}
-              </Button>
+            <div className="admin-file-id-stack">
+              <div className="admin-file-id-box">
+                <span>
+                  <small>Primary published-menu.zip file ID</small>
+                  <code>
+                    {publishedZipFileId || "Not created or configured yet"}
+                  </code>
+                </span>
+                <div className="admin-file-id-actions">
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() =>
+                      void copyFileId(publishedZipFileId, "zip")
+                    }
+                    disabled={!publishedZipFileId}
+                  >
+                    {copied === "zip" ? (
+                      <Check size={14} />
+                    ) : (
+                      <Copy size={14} />
+                    )}
+                    {copied === "zip" ? "Copied" : "Copy ZIP ID"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    onClick={() =>
+                      void copyFileId(publishedZipShareUrl, "zip-link")
+                    }
+                    disabled={!publishedZipShareUrl}
+                  >
+                    {copied === "zip-link" ? (
+                      <Check size={14} />
+                    ) : (
+                      <Link2 size={14} />
+                    )}
+                    {copied === "zip-link" ? "Copied" : "Copy ZIP link"}
+                  </Button>
+                </div>
+              </div>
+              <div className="admin-file-id-box">
+                <span>
+                  <small>Backup published-menu.json file ID</small>
+                  <code>{publishedFileId || "Not created or configured yet"}</code>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => void copyFileId(publishedFileId, "json")}
+                  disabled={!publishedFileId}
+                >
+                  {copied === "json" ? (
+                    <Check size={14} />
+                  ) : (
+                    <Copy size={14} />
+                  )}
+                  {copied === "json" ? "Copied" : "Copy backup ID"}
+                </Button>
+              </div>
             </div>
             <div className="admin-steps">
               <div className="admin-step">
                 <div>
                   <strong>Copy the stable file ID above</strong>
                   <p>
-                    It identifies published-menu.json, not the enclosing folder.
+                    The primary published-menu.zip ID is recommended. The
+                    copied ZIP share link is also accepted; do not use the
+                    enclosing folder or JSON backup.
                   </p>
                 </div>
               </div>
@@ -321,9 +396,9 @@ export default function SettingsPage() {
                   <p>
                     Name it{" "}
                     <code className="admin-code">
-                      GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID
+                      GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID
                     </code>{" "}
-                    and paste the ID as its value.
+                    and paste the ZIP ID or copied ZIP link as its value.
                   </p>
                 </div>
               </div>
@@ -350,7 +425,10 @@ export default function SettingsPage() {
           </Panel>
         </div>
 
-        <aside className="admin-section-stack">
+        <aside
+          className="admin-section-stack"
+          aria-label="Drive help and security"
+        >
           <Panel>
             <PanelHeader
               title="Security at a glance"
@@ -361,7 +439,7 @@ export default function SettingsPage() {
                 "OAuth tokens stay in encrypted HTTP-only sessions.",
                 "Only allowlisted administrator emails can enter.",
                 "Draft files and settings remain private.",
-                "Public JSON is built from an explicit field allowlist.",
+                "Public ZIP and backup JSON use an explicit field allowlist.",
                 "Only referenced published images become readable.",
               ].map((item) => (
                 <div key={item}>
@@ -386,7 +464,7 @@ export default function SettingsPage() {
                 <summary>The public menu file is private</summary>
                 <p>
                   Reconnect Drive, then publish again. The app repairs read-only
-                  sharing on the existing published file.
+                  sharing on the existing ZIP bundle and JSON backup.
                 </p>
               </details>
               <details>

@@ -15,7 +15,7 @@
   overflow: clip;
   background: var(--pm-paper);
   color: var(--pm-ink);
-  font-family: var(--font-geist-sans), "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.5;
   text-rendering: optimizeLegibility;
@@ -357,7 +357,7 @@
 .pm-hero h1 {
   max-width: 690px;
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(62px, 7.2vw, 112px);
   font-weight: 400;
   letter-spacing: -0.055em;
@@ -369,7 +369,7 @@
   max-width: 490px;
   margin: 26px 0 0;
   color: rgba(255, 250, 243, 0.77);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(18px, 1.8vw, 24px);
   font-style: italic;
   line-height: 1.5;
@@ -508,7 +508,7 @@
 .pm-visit-intro h2 {
   max-width: 680px;
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(44px, 5vw, 72px);
   font-weight: 400;
   letter-spacing: -0.045em;
@@ -559,6 +559,15 @@
 
 .pm-search-wrap input::placeholder {
   color: #8d8277;
+}
+
+.pm-search-wrap input::-webkit-search-cancel-button {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.pm-search-wrap input::-ms-clear {
+  display: none;
 }
 
 .pm-search-clear {
@@ -677,7 +686,7 @@
 .pm-featured-heading > p {
   margin: 0 0 4px;
   color: var(--pm-ink-soft);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 17px;
   line-height: 1.65;
 }
@@ -747,7 +756,7 @@
   inset-block-start: 20px;
   inset-inline-end: 22px;
   color: rgba(255, 255, 255, 0.63);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 13px;
   letter-spacing: 0.18em;
 }
@@ -775,7 +784,7 @@
 
 .pm-feature-name {
   display: block;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(30px, 3vw, 45px);
   letter-spacing: -0.035em;
   line-height: 1.04;
@@ -845,14 +854,14 @@
   border: 1px solid var(--pm-line);
   border-radius: 50%;
   color: var(--pm-primary);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 11px;
   font-style: italic;
 }
 
 .pm-category-heading h2 {
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(35px, 3.3vw, 49px);
   font-weight: 400;
   letter-spacing: -0.035em;
@@ -982,7 +991,7 @@
 
 .pm-card-title {
   display: block;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -1082,7 +1091,7 @@
 
 .pm-empty-state h2 {
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 32px;
   font-weight: 500;
 }
@@ -1156,7 +1165,7 @@
 .pm-visit-intro > p {
   margin: 0 0 7px;
   color: rgba(245, 239, 228, 0.66);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 17px;
   line-height: 1.65;
 }
@@ -1215,7 +1224,7 @@
 .pm-info-card h3,
 .pm-location-card h3 {
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 24px;
   font-weight: 500;
 }
@@ -1448,7 +1457,7 @@
 }
 
 .pm-footer > div:nth-child(2) > a {
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 20px;
 }
 
@@ -1481,6 +1490,7 @@
   width: min(940px, calc(100vw - 34px));
   max-width: none;
   max-height: min(760px, calc(100dvh - 34px));
+  margin: auto;
   padding: 0;
   overflow: visible;
   border: 0;
@@ -1521,7 +1531,7 @@
   box-shadow: 0 35px 100px rgba(27, 19, 13, 0.32);
 }
 
-.pm-dialog-close {
+.public-menu .pm-dialog-close {
   position: absolute;
   z-index: 4;
   inset-block-start: 16px;
@@ -1541,7 +1551,7 @@
   transition: transform 180ms ease, background-color 180ms ease;
 }
 
-.pm-dialog-close:hover {
+.public-menu .pm-dialog-close:hover {
   background: rgba(35, 25, 18, 0.82);
   transform: rotate(4deg);
 }
@@ -1592,11 +1602,12 @@
 
 .pm-dialog-heading .pm-eyebrow {
   margin-block-end: 8px;
+  color: var(--pm-primary);
 }
 
 .pm-dialog h2 {
   margin: 0;
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: clamp(38px, 4vw, 53px);
   font-weight: 500;
   letter-spacing: -0.045em;
@@ -1615,7 +1626,7 @@
 .pm-dialog-description {
   margin: 23px 0 0;
   color: var(--pm-ink-soft);
-  font-family: Iowan Old Style, Baskerville, "Times New Roman", serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-size: 17px;
   line-height: 1.65;
 }
@@ -1704,7 +1715,7 @@
   border-radius: 50%;
   background: var(--pm-paper-deep);
   color: var(--pm-primary);
-  font-family: Georgia, serif;
+  font-family: var(--font-rabar), "Segoe UI", sans-serif;
   font-weight: 700;
 }
 
@@ -2100,7 +2111,7 @@
     font-size: 39px;
   }
 
-  .pm-dialog-close {
+  .public-menu .pm-dialog-close {
     position: fixed;
     inset-block-start: calc(6dvh + 14px);
     inset-inline-end: 14px;

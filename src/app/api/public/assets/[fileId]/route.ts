@@ -1,10 +1,19 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { isDriveFileId } from "@/lib/drive/file-id";
-import { getPublicMenu } from "@/lib/menu/repository";
+import {
+  buildGoogleDriveResourceKeyHeader,
+  isDriveFileId,
+} from "@/lib/drive/file-id";
+import {
+  getPublicAssetResourceKey,
+  getPublicMenu,
+} from "@/lib/menu/repository";
 import { getPublishedImageFileIds } from "@/lib/menu/sanitize";
-import { buildGoogleDriveMediaUrl } from "@/lib/security/urls";
+import {
+  buildGoogleDriveMediaUrl,
+  buildGoogleDrivePublicDownloadUrl,
+} from "@/lib/security/urls";
 import {
   checkMemoryRateLimit,
   getClientKey,
@@ -29,6 +38,53 @@ const placeholderPath = path.join(
 type AssetRouteContext = {
   params: Promise<{ fileId: string }>;
 };
+
+async function readBoundedImage(
+  response: Response,
+): Promise<ArrayBuffer | null> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength !== null) {
+    if (
+      !/^\d+$/.test(contentLength) ||
+      Number(contentLength) > MAX_PUBLIC_IMAGE_BYTES
+    ) {
+      await response.body?.cancel();
+      return null;
+    }
+  }
+
+  if (!response.body) {
+    const bytes = await response.arrayBuffer();
+    return bytes.byteLength <= MAX_PUBLIC_IMAGE_BYTES ? bytes : null;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_PUBLIC_IMAGE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const buffer = new ArrayBuffer(total);
+  const bytes = new Uint8Array(buffer);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return buffer;
+}
 
 async function placeholderResponse(
   status: 200 | 404 | 429 = 200,
@@ -90,21 +146,32 @@ export async function GET(request: Request, context: AssetRouteContext) {
   }
 
   const apiKey = process.env.GOOGLE_DRIVE_PUBLIC_API_KEY?.trim();
-  if (!apiKey) {
-    return placeholderResponse();
-  }
+  const resourceKeyHeader = buildGoogleDriveResourceKeyHeader([
+    {
+      fileId,
+      resourceKey: getPublicAssetResourceKey(fileId),
+    },
+  ]);
 
   try {
-    const upstream = await fetch(buildGoogleDriveMediaUrl(fileId, apiKey), {
-      headers: {
-        accept: "image/avif,image/webp,image/png,image/jpeg",
-        ...(request.headers.get("if-none-match")
-          ? { "if-none-match": request.headers.get("if-none-match")! }
-          : {}),
+    const upstream = await fetch(
+      apiKey
+        ? buildGoogleDriveMediaUrl(fileId, apiKey)
+        : buildGoogleDrivePublicDownloadUrl(fileId),
+      {
+        headers: {
+          accept: "image/avif,image/webp,image/png,image/jpeg",
+          ...(request.headers.get("if-none-match")
+            ? { "if-none-match": request.headers.get("if-none-match")! }
+            : {}),
+          ...(resourceKeyHeader
+            ? { "x-goog-drive-resource-keys": resourceKeyHeader }
+            : {}),
+        },
+        cache: "no-store",
+        redirect: "error",
       },
-      cache: "no-store",
-      redirect: "follow",
-    });
+    );
 
     if (upstream.status === 304) {
       return new Response(null, {
@@ -118,19 +185,18 @@ export async function GET(request: Request, context: AssetRouteContext) {
     }
 
     const contentType =
-      upstream.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-    const declaredSize = Number(upstream.headers.get("content-length"));
-    if (
-      !upstream.ok ||
-      !ALLOWED_IMAGE_TYPES.has(contentType) ||
-      (Number.isFinite(declaredSize) &&
-        declaredSize > MAX_PUBLIC_IMAGE_BYTES)
-    ) {
+      upstream.headers
+        .get("content-type")
+        ?.split(";")[0]
+        ?.trim()
+        .toLowerCase() ?? "";
+    if (!upstream.ok || !ALLOWED_IMAGE_TYPES.has(contentType)) {
+      await upstream.body?.cancel();
       return placeholderResponse();
     }
 
-    const bytes = await upstream.arrayBuffer();
-    if (bytes.byteLength > MAX_PUBLIC_IMAGE_BYTES) {
+    const bytes = await readBoundedImage(upstream);
+    if (!bytes) {
       return placeholderResponse();
     }
 

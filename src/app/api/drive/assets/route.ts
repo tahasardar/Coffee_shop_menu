@@ -13,6 +13,8 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const MAX_MULTIPART_BYTES = 4_250_000;
+
 const kindMap = {
   logo: "logo",
   cover: "cover",
@@ -23,6 +25,25 @@ const kindMap = {
 export async function POST(request: Request) {
   try {
     assertSameOriginMutation(request);
+    const { service } = await getRequestDriveContext(request);
+    const setup = await requireDriveSetup(service);
+    const declaredSize = Number(request.headers.get("content-length"));
+    if (
+      Number.isFinite(declaredSize) &&
+      declaredSize > MAX_MULTIPART_BYTES
+    ) {
+      return Response.json(
+        {
+          error: {
+            code: "IMAGE_TOO_LARGE",
+            message:
+              "Compress the image below 4 MB before uploading.",
+          },
+        },
+        { status: 413 },
+      );
+    }
+
     const form = await request.formData();
     const file = form.get("file");
     const purposeResult = imagePurposeSchema.safeParse(form.get("kind"));
@@ -52,8 +73,6 @@ export async function POST(request: Request) {
       purpose: purposeResult.data,
       crop,
     });
-    const { service } = await getRequestDriveContext(request);
-    const setup = await requireDriveSetup(service);
     const uploaded = await service.uploadImage(setup, {
       kind: kindMap[purposeResult.data],
       name: file.name,
@@ -89,4 +108,3 @@ export async function POST(request: Request) {
     return privateApiErrorResponse(error);
   }
 }
-

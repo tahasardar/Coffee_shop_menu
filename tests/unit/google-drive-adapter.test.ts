@@ -12,6 +12,7 @@ const metadata = {
   mimeType: "application/json",
   parents: [parentId],
   appProperties: { cafeDigitalMenu: "v1", role: "published" },
+  ownedByMe: true,
 };
 
 describe("GoogleDriveRestAdapter with mocked REST responses", () => {
@@ -42,6 +43,7 @@ describe("GoogleDriveRestAdapter with mocked REST responses", () => {
 
     const file = await adapter.getFile(fileId);
     expect(file.etag).toBe('"revision-2"');
+    expect(file.ownedByMe).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(tokenProvider.getAccessToken).toHaveBeenNthCalledWith(2, {
       forceRefresh: true,
@@ -147,6 +149,39 @@ describe("GoogleDriveRestAdapter with mocked REST responses", () => {
     expect(init?.method).toBe("PATCH");
     expect(new Headers(init?.headers).get("if-match")).toBe(
       '"revision-2"',
+    );
+  });
+
+  it("uses a conditional media PATCH when replacing the stable ZIP", async () => {
+    const fetchSpy = vi.fn(async () =>
+      Response.json({
+        ...metadata,
+        name: "published-menu.zip",
+        mimeType: "application/zip",
+      }),
+    );
+    const adapter = new GoogleDriveRestAdapter({
+      tokenProvider,
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+
+    await adapter.updateFile(
+      fileId,
+      new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+      "application/zip",
+      { expectedEtag: '"zip-revision-2"' },
+    );
+    const calls = fetchSpy.mock.calls as unknown as Array<
+      [RequestInfo | URL, RequestInit?]
+    >;
+    const [url, init] = calls[0]!;
+    expect(String(url)).toContain(`/files/${fileId}?uploadType=media`);
+    expect(init?.method).toBe("PATCH");
+    expect(new Headers(init?.headers).get("content-type")).toBe(
+      "application/zip",
+    );
+    expect(new Headers(init?.headers).get("if-match")).toBe(
+      '"zip-revision-2"',
     );
   });
 

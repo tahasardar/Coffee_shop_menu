@@ -6,10 +6,10 @@ import "@/styles/admin.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Menu Studio",
-    template: "%s · Menu Studio",
+    default: "Daily Dose Cafe Admin",
+    template: "%s · Daily Dose Cafe Admin",
   },
-  description: "Private café menu management dashboard",
+  description: "Private Daily Dose Cafe menu management dashboard",
   robots: {
     index: false,
     follow: false,
@@ -21,6 +21,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <AdminEditorProvider
       publishedFileId={
         process.env.GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID?.trim() || null
+      }
+      publishedZipFileId={
+        process.env.GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID?.trim() || null
       }
     >
       <AdminShell>{children}</AdminShell>

@@ -1,5 +1,9 @@
 /** Server-only: never import this module from a Client Component. */
 
+import { createHash } from "node:crypto";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import path from "node:path";
+
 import { DriveError } from "@/lib/drive/errors";
 import {
   imageFolderKindSchema,
@@ -26,10 +30,14 @@ import {
   publicMenuSchema,
 } from "@/lib/menu/schemas";
 import type { DraftMenu, PublicMenu } from "@/lib/menu/types";
+import { publishedMenuFolderManifestSchema } from "@/lib/menu/published-folder";
+import { isSafeLocalImagePath } from "@/lib/security/urls";
 
 const APP_KEY = "cafeDigitalMenu";
 const APP_VALUE = "v1";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_PUBLIC_ASSET_COUNT = 256;
+const MAX_PUBLIC_ASSET_TOTAL_BYTES = 64 * 1024 * 1024;
 const IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -41,6 +49,20 @@ const roleProperties = (role: string): Record<string, string> => ({
   role,
 });
 
+export function driveVersionToken(
+  file: DriveFileMetadata,
+): string | undefined {
+  return file.etag ?? file.version;
+}
+
+function jsonBytes(value: unknown): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify(value, null, 2));
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
 export interface PublishDraftOptions {
   expectedDraftEtag?: string;
   expectedPublishedEtag?: string;
@@ -50,7 +72,24 @@ export interface PublishDraftOptions {
 export interface PublishDraftResult {
   menu: PublicMenu;
   publishedFile: DriveFileMetadata;
-  draftFile: DriveFileMetadata;
+  manifestFile?: DriveFileMetadata;
+  manifestSynchronized: boolean;
+  draftFile?: DriveFileMetadata;
+  draftSynchronized: boolean;
+  warnings: PublishDraftWarning[];
+  pendingAssetCleanupFileIds: string[];
+  pendingTrashFileIds: string[];
+}
+
+export interface PublishDraftWarning {
+  code:
+    | "ASSET_CLEANUP_PENDING"
+    | "CACHE_REVALIDATION_PENDING"
+    | "CLEANUP_QUEUE_PERSIST_FAILED"
+    | "DRAFT_SYNC_PENDING"
+    | "MANIFEST_SYNC_PENDING"
+    | "PUBLIC_ASSET_RETIREMENT_PENDING";
+  message: string;
 }
 
 export interface UploadMenuImageInput {
@@ -60,11 +99,32 @@ export interface UploadMenuImageInput {
   bytes: Uint8Array;
 }
 
+type AssetFolderContext = {
+  imageFolderIds: MenuDriveSetup["imageFolderIds"];
+  publishedAssetsFolderId: string;
+};
+
+type PublicAssetRecord = {
+  file: DriveFileMetadata;
+  path: string;
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  size: number;
+  sha256: string;
+};
+
+type PublicMenuProjection = {
+  menu: PublicMenu;
+  assets: PublicAssetRecord[];
+  createdFileIds: string[];
+  privateSourceFileIds: string[];
+};
+
 function isManaged(
   file: DriveFileMetadata,
   expectedRole?: string,
 ): boolean {
   return (
+    file.ownedByMe !== false &&
     file.appProperties[APP_KEY] === APP_VALUE &&
     (!expectedRole || file.appProperties.role === expectedRole)
   );
@@ -154,6 +214,8 @@ export class MenuDriveService {
       await this.drive.downloadJson(settings.id),
     );
     if (
+      !isManaged(root, "root") ||
+      !isManaged(settings, "settings") ||
       parsed.rootFolderId !== root.id ||
       !settings.parents.includes(root.id)
     ) {
@@ -161,7 +223,20 @@ export class MenuDriveService {
         message: "The Google Drive menu settings are not in the app folder.",
       });
     }
-    return { ...parsed, settingsFileId: settings.id };
+    if (
+      !parsed.publishedMenuFolderId ||
+      !parsed.publishedAssetsFolderId ||
+      !parsed.publishedManifestFileId
+    ) {
+      return this.setup();
+    }
+    return {
+      ...parsed,
+      publishedMenuFolderId: parsed.publishedMenuFolderId,
+      publishedAssetsFolderId: parsed.publishedAssetsFolderId,
+      publishedManifestFileId: parsed.publishedManifestFileId,
+      settingsFileId: settings.id,
+    };
   }
 
   private async ensureFolder(
@@ -175,7 +250,12 @@ export class MenuDriveService {
       mimeType: DRIVE_FOLDER_MIME_TYPE,
       appProperties: roleProperties(role),
     });
-    if (existing) return existing;
+    if (existing) {
+      if (!isManaged(existing, role)) {
+        throw new DriveError("forbidden");
+      }
+      return existing;
+    }
 
     return this.drive.createFolder({
       name,
@@ -196,7 +276,12 @@ export class MenuDriveService {
       mimeType: DRIVE_JSON_MIME_TYPE,
       appProperties: roleProperties(role),
     });
-    if (existing) return { file: existing, created: false };
+    if (existing) {
+      if (!isManaged(existing, role)) {
+        throw new DriveError("forbidden");
+      }
+      return { file: existing, created: false };
+    }
 
     return {
       file: await this.drive.createJsonFile({
@@ -226,6 +311,7 @@ export class MenuDriveService {
       "Cafe Digital Menu",
       "root",
     );
+    await this.removeAnyonePermissions(root.id);
     const imageRoot = await this.ensureFolder(
       "images",
       "images-root",
@@ -251,25 +337,196 @@ export class MenuDriveService {
       ),
     };
 
+    const existingSettingsFile = await this.drive.findChild({
+      parentId: root.id,
+      name: "settings.json",
+      mimeType: DRIVE_JSON_MIME_TYPE,
+      appProperties: roleProperties("settings"),
+    });
+    let previousSettings: MenuDriveSettings | undefined;
+    if (existingSettingsFile) {
+      try {
+        previousSettings = menuDriveSettingsSchema.parse(
+          await this.drive.downloadJson(existingSettingsFile.id),
+        );
+      } catch {
+        previousSettings = undefined;
+      }
+    }
+
     const draftResult = await this.ensureJsonFile(
       "draft-menu.json",
       "draft",
       root.id,
       draft,
     );
-    const publishedResult = await this.ensureJsonFile(
-      "published-menu.json",
-      "published",
+
+    const publicRoot = await this.ensureFolder(
+      "Daily Dose Public Menu",
+      "public-root",
       root.id,
-      initialPublic,
     );
-    await this.drive.setAnyoneReader(publishedResult.file.id);
+    const publicAssets = await this.ensureFolder(
+      "assets",
+      "public-assets",
+      publicRoot.id,
+    );
+    await this.drive.setAnyoneReader(publicRoot.id);
+
+    let publishedFile: DriveFileMetadata | undefined;
+    if (previousSettings?.publishedMenuFileId) {
+      publishedFile = await this.requireManagedFile(
+        previousSettings.publishedMenuFileId,
+        "published",
+      );
+    } else {
+      publishedFile =
+        (await this.drive.findChild({
+          parentId: publicRoot.id,
+          name: "published-menu.json",
+          mimeType: DRIVE_JSON_MIME_TYPE,
+          appProperties: roleProperties("published"),
+        })) ??
+        (await this.drive.findChild({
+          parentId: root.id,
+          name: "published-menu.json",
+          mimeType: DRIVE_JSON_MIME_TYPE,
+          appProperties: roleProperties("published"),
+        })) ??
+        undefined;
+      if (publishedFile) {
+        publishedFile = await this.requireManagedFile(
+          publishedFile.id,
+          "published",
+        );
+      }
+    }
+    if (
+      publishedFile &&
+      (publishedFile.name !== "published-menu.json" ||
+        publishedFile.mimeType !== DRIVE_JSON_MIME_TYPE ||
+        !publishedFile.parents.some(
+          (parentId) =>
+            parentId === root.id || parentId === publicRoot.id,
+        ))
+    ) {
+      throw new DriveError("forbidden", {
+        message:
+          "The stable published menu file is outside the managed private or public folder.",
+      });
+    }
+
+    const currentPublic = publishedFile
+      ? publicMenuSchema.parse(
+          await this.drive.downloadJson(publishedFile.id),
+        )
+      : initialPublic;
+    const projection = await this.projectPublicMenuAssets(
+      currentPublic,
+      {
+        imageFolderIds: {
+          logo: imageFolders.logo.id,
+          cover: imageFolders.cover.id,
+          categories: imageFolders.categories.id,
+          items: imageFolders.items.id,
+        },
+        publishedAssetsFolderId: publicAssets.id,
+      },
+    );
+
+    const legacyDirectPermissionIds =
+      publishedFile?.parents.includes(root.id)
+        ? (await this.drive.listPermissions(publishedFile.id))
+            .filter((permission) => permission.type === "anyone")
+            .map((permission) => permission.id)
+        : [];
+
+    if (publishedFile) {
+      publishedFile = await this.drive.updateJsonFile(
+        publishedFile.id,
+        projection.menu,
+        {
+          expectedEtag: publishedFile.etag,
+        },
+      );
+      if (!publishedFile.parents.includes(publicRoot.id)) {
+        publishedFile = await this.drive.moveFile(publishedFile.id, {
+          addParentId: publicRoot.id,
+          removeParentIds: [...publishedFile.parents],
+          expectedEtag: publishedFile.etag,
+        });
+      }
+    } else {
+      publishedFile = await this.drive.createJsonFile({
+        name: "published-menu.json",
+        parentId: publicRoot.id,
+        value: projection.menu,
+        appProperties: roleProperties("published"),
+      });
+    }
+    await this.deletePermissionIds(
+      publishedFile.id,
+      legacyDirectPermissionIds,
+    );
+
+    const menuBytes = jsonBytes(projection.menu);
+    const manifest = this.buildPublicFolderManifest(
+      projection.menu,
+      menuBytes,
+      publishedFile,
+      projection.assets,
+    );
+    const manifestResult = await this.ensureJsonFile(
+      "manifest.json",
+      "public-manifest",
+      publicRoot.id,
+      manifest,
+    );
+    const manifestFile = manifestResult.created
+      ? manifestResult.file
+      : await this.drive.updateJsonFile(
+          manifestResult.file.id,
+          manifest,
+          { expectedEtag: manifestResult.file.etag },
+        );
+
+    const cleanupCandidates = new Set([
+      ...(previousSettings?.pendingAssetCleanupFileIds ?? []),
+      ...projection.privateSourceFileIds,
+      ...getPublishedImageFileIds(currentPublic),
+    ]);
+    const unresolvedCleanup = await this.makeAssetsPrivate(
+      cleanupCandidates,
+      {
+        imageFolderIds: {
+          logo: imageFolders.logo.id,
+          cover: imageFolders.cover.id,
+          categories: imageFolders.categories.id,
+          items: imageFolders.items.id,
+        },
+        publishedAssetsFolderId: publicAssets.id,
+      },
+    );
+
+    const pendingTrash = new Set(
+      previousSettings?.pendingTrashFileIds ?? [],
+    );
+    if (previousSettings?.publishedMenuZipFileId) {
+      pendingTrash.add(previousSettings.publishedMenuZipFileId);
+    }
+    const unresolvedTrash = await this.trashManagedFiles(pendingTrash, {
+      publicAssetsFolderId: publicAssets.id,
+      allowLegacyZip: true,
+    });
 
     const settings: MenuDriveSettings = {
       schemaVersion: 1,
       rootFolderId: root.id,
       draftMenuFileId: draftResult.file.id,
-      publishedMenuFileId: publishedResult.file.id,
+      publishedMenuFileId: publishedFile.id,
+      publishedMenuFolderId: publicRoot.id,
+      publishedAssetsFolderId: publicAssets.id,
+      publishedManifestFileId: manifestFile.id,
       imageRootFolderId: imageRoot.id,
       imageFolderIds: {
         logo: imageFolders.logo.id,
@@ -277,6 +534,10 @@ export class MenuDriveService {
         categories: imageFolders.categories.id,
         items: imageFolders.items.id,
       },
+      pendingAssetCleanupFileIds: unresolvedCleanup,
+      pendingPublishedJsonSync: false,
+      pendingTrashFileIds: unresolvedTrash,
+      pendingManifestSync: false,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -290,9 +551,10 @@ export class MenuDriveService {
     if (!settingsResult.created) {
       let createdAt = timestamp;
       try {
-        createdAt = menuDriveSettingsSchema.parse(
+        const existingSettings = menuDriveSettingsSchema.parse(
           await this.drive.downloadJson(settingsResult.file.id),
-        ).createdAt;
+        );
+        createdAt = existingSettings.createdAt;
       } catch {
         // Repair malformed legacy settings while preserving the stable files.
       }
@@ -300,8 +562,12 @@ export class MenuDriveService {
       await this.drive.updateJsonFile(settingsResult.file.id, settings);
     }
 
+    const parsedSettings = menuDriveSettingsSchema.parse(settings);
     return {
-      ...menuDriveSettingsSchema.parse(settings),
+      ...parsedSettings,
+      publishedMenuFolderId: publicRoot.id,
+      publishedAssetsFolderId: publicAssets.id,
+      publishedManifestFileId: manifestFile.id,
       settingsFileId: settingsResult.file.id,
     };
   }
@@ -314,6 +580,19 @@ export class MenuDriveService {
     const settings = menuDriveSettingsSchema.parse(
       await this.drive.downloadJson(settingsFileId),
     );
+    if (
+      !settings.publishedMenuFolderId ||
+      !settings.publishedAssetsFolderId ||
+      !settings.publishedManifestFileId
+    ) {
+      const migrated = await this.setup();
+      if (migrated.settingsFileId !== settingsFileId) {
+        throw new DriveError("forbidden", {
+          message: "The Drive settings file is not managed by this menu.",
+        });
+      }
+      return migrated;
+    }
     const setup = { ...settings, settingsFileId };
     const root = await this.requireManagedFile(
       setup.rootFolderId,
@@ -327,7 +606,12 @@ export class MenuDriveService {
         message: "The Google Drive menu settings are not in the app folder.",
       });
     }
-    return setup;
+    return {
+      ...setup,
+      publishedMenuFolderId: settings.publishedMenuFolderId,
+      publishedAssetsFolderId: settings.publishedAssetsFolderId,
+      publishedManifestFileId: settings.publishedManifestFileId,
+    };
   }
 
   async loadDraft(draftFileId: string): Promise<DraftMenu> {
@@ -335,19 +619,125 @@ export class MenuDriveService {
     return menuDraftSchema.parse(await this.drive.downloadJson(draftFileId));
   }
 
+  async loadDraftSnapshot(
+    draftFileId: string,
+  ): Promise<{ draft: DraftMenu; file: DriveFileMetadata }> {
+    const file = await this.requireManagedFile(draftFileId, "draft");
+    const download = await this.drive.downloadFile(draftFileId);
+    let input: unknown;
+    try {
+      input = JSON.parse(new TextDecoder().decode(download.bytes)) as unknown;
+    } catch (cause) {
+      throw new DriveError("invalid_response", { cause });
+    }
+    if (!download.etag && !driveVersionToken(file)) {
+      throw new DriveError("invalid_response", {
+        message: "Google Drive did not return a draft version identifier.",
+      });
+    }
+    return {
+      draft: menuDraftSchema.parse(input),
+      file: {
+        ...file,
+        ...(download.etag ? { etag: download.etag } : {}),
+      },
+    };
+  }
+
+  async getSetupFileVersions(
+    setup: MenuDriveSetup,
+  ): Promise<{
+    draftFile: DriveFileMetadata;
+    publishedFile: DriveFileMetadata;
+    manifestFile: DriveFileMetadata;
+  }> {
+    const { settingsFileId, ...settingsInput } = setup;
+    const parsedSettings = menuDriveSettingsSchema.parse(settingsInput);
+    if (
+      !parsedSettings.publishedMenuFolderId ||
+      !parsedSettings.publishedAssetsFolderId ||
+      !parsedSettings.publishedManifestFileId
+    ) {
+      throw new DriveError("configuration");
+    }
+    const parsedSetup: MenuDriveSetup = {
+      ...parsedSettings,
+      publishedMenuFolderId:
+        parsedSettings.publishedMenuFolderId,
+      publishedAssetsFolderId:
+        parsedSettings.publishedAssetsFolderId,
+      publishedManifestFileId:
+        parsedSettings.publishedManifestFileId,
+      settingsFileId,
+    };
+    const [draftFile, publishedFile, manifestFile] = await Promise.all([
+      this.requireManagedFile(parsedSetup.draftMenuFileId, "draft"),
+      this.requireManagedFile(
+        parsedSetup.publishedMenuFileId,
+        "published",
+      ),
+      this.requireManagedFile(
+        parsedSetup.publishedManifestFileId,
+        "public-manifest",
+      ),
+    ]);
+    if (
+      draftFile.mimeType !== DRIVE_JSON_MIME_TYPE ||
+      publishedFile.mimeType !== DRIVE_JSON_MIME_TYPE ||
+      manifestFile.mimeType !== DRIVE_JSON_MIME_TYPE ||
+      !draftFile.parents.includes(parsedSetup.rootFolderId) ||
+      !publishedFile.parents.includes(
+        parsedSetup.publishedMenuFolderId,
+      ) ||
+      !manifestFile.parents.includes(
+        parsedSetup.publishedMenuFolderId,
+      )
+    ) {
+      throw new DriveError("forbidden", {
+        message: "The menu JSON files are outside the managed app folder.",
+      });
+    }
+    if (
+      !draftFile.etag ||
+      !publishedFile.etag ||
+      !manifestFile.etag
+    ) {
+      if (
+        !driveVersionToken(draftFile) ||
+        !driveVersionToken(publishedFile) ||
+        !driveVersionToken(manifestFile)
+      ) {
+        throw new DriveError("invalid_response", {
+          message: "Google Drive did not return menu version identifiers.",
+        });
+      }
+    }
+    return { draftFile, publishedFile, manifestFile };
+  }
+
   async saveDraft(
     draftFileId: string,
     input: unknown,
     options: { expectedEtag?: string; now?: Date } = {},
   ): Promise<DriveFileMetadata> {
-    await this.requireManagedFile(draftFileId, "draft");
+    const current = await this.requireManagedFile(draftFileId, "draft");
+    if (options.expectedEtag) {
+      this.assertExpectedVersion(
+        current,
+        options.expectedEtag,
+        "draft",
+      );
+    }
     const now = options.now ?? new Date();
     const draft = menuDraftSchema.parse({
       ...(typeof input === "object" && input !== null ? input : {}),
       updatedAt: now.toISOString(),
     });
     return this.drive.updateJsonFile(draftFileId, draft, {
-      expectedEtag: options.expectedEtag,
+      expectedEtag:
+        current.etag === options.expectedEtag
+          ? current.etag
+          : undefined,
     });
   }
 
@@ -357,49 +747,99 @@ export class MenuDriveService {
     options: PublishDraftOptions = {},
   ): Promise<PublishDraftResult> {
     const { settingsFileId, ...settingsInput } = setup;
-    const parsedSetup = {
-      ...menuDriveSettingsSchema.parse(settingsInput),
+    const parsedSettings = menuDriveSettingsSchema.parse(settingsInput);
+    if (!parsedSettings.publishedMenuZipFileId) {
+      throw new DriveError("configuration", {
+        message:
+          "The stable published menu ZIP has not been configured yet.",
+      });
+    }
+    const parsedSetup: MenuDriveSetup = {
+      ...parsedSettings,
+      publishedMenuZipFileId:
+        parsedSettings.publishedMenuZipFileId,
       settingsFileId,
     };
-    await this.validateSetupGraph(parsedSetup);
+    const graph = await this.validateSetupGraph(parsedSetup);
+    this.assertExpectedEtag(
+      graph.draft,
+      options.expectedDraftEtag,
+      "draft",
+    );
+    const expectedPublishedZipEtag =
+      options.expectedPublishedZipEtag ??
+      options.expectedPublishedEtag;
+    this.assertExpectedEtag(
+      graph.publishedZip,
+      expectedPublishedZipEtag,
+      "published menu ZIP",
+    );
 
     const draft = menuDraftSchema.parse(
       input ??
         (await this.drive.downloadJson(parsedSetup.draftMenuFileId)),
     );
     const now = options.now ?? new Date();
-
-    let previous: PublicMenu | undefined;
+    const previousArchive = await this.drive.downloadFile(
+      parsedSetup.publishedMenuZipFileId,
+    );
+    // The ZIP is canonical. A broken compatibility JSON is remembered and
+    // repaired after the ZIP commit instead of blocking an otherwise valid
+    // publication.
+    let previousJsonReadable = true;
     try {
-      previous = publicMenuSchema.parse(
+      publicMenuSchema.parse(
         await this.drive.downloadJson(parsedSetup.publishedMenuFileId),
       );
     } catch {
-      previous = undefined;
+      previousJsonReadable = false;
     }
-
-    const nextRevision = Math.max(
-      1,
-      (previous?.revision ?? draft.revision) + 1,
+    let previous: PublicMenu;
+    try {
+      previous = parsePublishedMenuArchive(previousArchive.bytes).menu;
+    } catch (cause) {
+      throw new DriveError("invalid_response", {
+        message: "The canonical published menu ZIP is invalid.",
+        cause,
+      });
+    }
+    this.assertExpectedEtag(
+      {
+        ...graph.publishedZip,
+        etag: previousArchive.etag ?? graph.publishedZip.etag,
+      },
+      expectedPublishedZipEtag,
+      "published menu ZIP",
     );
+
+    const nextRevision = Math.max(1, previous.revision + 1);
     const published = sanitizeMenuForPublic(draft, {
       revision: nextRevision,
       publishedAt: now,
     });
     const nextImageIds = getPublishedImageFileIds(published);
-    const previousImageIds = previous
-      ? getPublishedImageFileIds(previous)
-      : new Set<string>();
+    const previousImageIds = getPublishedImageFileIds(previous);
+    const updatedDraft = menuDraftSchema.parse({
+      ...draft,
+      revision: published.revision,
+      publishedAt: published.publishedAt,
+      updatedAt: now.toISOString(),
+    });
+    const publishedZip = createPublishedMenuZip(published);
 
-    await this.drive.setAnyoneReader(parsedSetup.publishedMenuFileId);
+    await Promise.all([
+      this.drive.setAnyoneReader(parsedSetup.publishedMenuFileId),
+      this.drive.setAnyoneReader(parsedSetup.publishedMenuZipFileId),
+    ]);
     const { newlyGranted: newlyPublic } =
-      await this.grantAssetsPublic(nextImageIds);
-    let publishedFile: DriveFileMetadata;
+      await this.grantAssetsPublic(nextImageIds, parsedSetup);
+    let publishedZipFile: DriveFileMetadata;
     try {
-      publishedFile = await this.drive.updateJsonFile(
-        parsedSetup.publishedMenuFileId,
-        published,
-        { expectedEtag: options.expectedPublishedEtag },
+      publishedZipFile = await this.drive.updateFile(
+        parsedSetup.publishedMenuZipFileId,
+        publishedZip,
+        DRIVE_ZIP_MIME_TYPE,
+        { expectedEtag: expectedPublishedZipEtag },
       );
     } catch (error) {
       await Promise.allSettled(
@@ -409,24 +849,95 @@ export class MenuDriveService {
       );
       throw error;
     }
-    const noLongerPublished = [...previousImageIds].filter(
+
+    // The stable public ZIP write above is the canonical commit point.
+    // Everything below is recoverable maintenance and must not report that
+    // publish failed.
+    const warnings: PublishDraftWarning[] = [];
+    let publishedFile = graph.published;
+    let publishedJsonSynchronized = false;
+    try {
+      if (!graph.published.etag) {
+        throw new DriveError("invalid_response", {
+          message:
+            "Google Drive did not return a JSON backup version identifier.",
+        });
+      }
+      publishedFile = await this.drive.updateJsonFile(
+        parsedSetup.publishedMenuFileId,
+        published,
+        { expectedEtag: graph.published.etag },
+      );
+      publishedJsonSynchronized = true;
+    } catch {
+      warnings.push({
+        code: "PUBLISHED_JSON_SYNC_PENDING",
+        message:
+          previousJsonReadable
+            ? "The menu ZIP is live, but the compatibility JSON backup still needs synchronization."
+            : "The menu ZIP is live, but the invalid compatibility JSON backup could not be repaired.",
+      });
+    }
+
+    const cleanupQueue = new Set([
+      ...parsedSetup.pendingAssetCleanupFileIds,
+      ...previousImageIds,
+    ]);
+    const cleanupCandidates = [...cleanupQueue].filter(
       (fileId) => !nextImageIds.has(fileId),
     );
-    await this.makeAssetsPrivate(noLongerPublished);
-
-    const updatedDraft = menuDraftSchema.parse({
-      ...draft,
-      revision: published.revision,
-      publishedAt: published.publishedAt,
-      updatedAt: now.toISOString(),
-    });
-    const draftFile = await this.drive.updateJsonFile(
-      parsedSetup.draftMenuFileId,
-      updatedDraft,
-      { expectedEtag: options.expectedDraftEtag },
+    const unresolvedCleanup = await this.makeAssetsPrivate(
+      cleanupCandidates,
+      parsedSetup,
     );
+    if (unresolvedCleanup.length > 0) {
+      warnings.push({
+        code: "ASSET_CLEANUP_PENDING",
+        message:
+          "The menu is live, but some retired image permissions still need cleanup.",
+      });
+    }
+    try {
+      await this.persistAssetCleanupQueue(
+        parsedSetup,
+        cleanupQueue,
+        unresolvedCleanup,
+        !publishedJsonSynchronized,
+        now,
+      );
+    } catch {
+      warnings.push({
+        code: "CLEANUP_QUEUE_PERSIST_FAILED",
+        message:
+          "The menu is live, but the image-cleanup recovery queue could not be updated.",
+      });
+    }
 
-    return { menu: published, publishedFile, draftFile };
+    let draftFile: DriveFileMetadata | undefined;
+    try {
+      draftFile = await this.drive.updateJsonFile(
+        parsedSetup.draftMenuFileId,
+        updatedDraft,
+        { expectedEtag: options.expectedDraftEtag },
+      );
+    } catch {
+      warnings.push({
+        code: "DRAFT_SYNC_PENDING",
+        message:
+          "The menu is live, but the private draft changed concurrently and was not overwritten.",
+      });
+    }
+
+    return {
+      menu: published,
+      publishedFile,
+      publishedZipFile,
+      publishedJsonSynchronized,
+      draftFile,
+      draftSynchronized: Boolean(draftFile),
+      warnings,
+      pendingAssetCleanupFileIds: unresolvedCleanup,
+    };
   }
 
   async uploadImage(
@@ -492,6 +1003,7 @@ export class MenuDriveService {
 
   private async grantAssetsPublic(
     fileIds: Iterable<string>,
+    setup?: MenuDriveSetup,
   ): Promise<{
     permissions: DrivePermission[];
     newlyGranted: Array<{
@@ -506,7 +1018,9 @@ export class MenuDriveService {
     }> = [];
     try {
       for (const fileId of new Set(fileIds)) {
-        const file = await this.requireManagedFile(fileId, "image");
+        const file = setup
+          ? await this.requireManagedImage(setup, fileId)
+          : await this.requireManagedFile(fileId, "image");
         if (!IMAGE_MIME_TYPES.has(file.mimeType)) {
           throw new DriveError("unsupported_media");
         }
@@ -536,30 +1050,82 @@ export class MenuDriveService {
     return { permissions, newlyGranted };
   }
 
-  async makeAssetsPrivate(fileIds: Iterable<string>): Promise<void> {
+  async makeAssetsPrivate(
+    fileIds: Iterable<string>,
+    setup?: MenuDriveSetup,
+  ): Promise<string[]> {
+    const unresolved: string[] = [];
     for (const fileId of new Set(fileIds)) {
       let file: DriveFileMetadata;
       try {
-        file = await this.requireManagedFile(fileId, "image");
+        file = setup
+          ? await this.requireManagedImage(setup, fileId)
+          : await this.requireManagedFile(fileId, "image");
       } catch (error) {
         if (
           error instanceof DriveError &&
-          (error.code === "not_found" || error.code === "forbidden")
+          error.code === "not_found"
         ) {
           continue;
         }
-        throw error;
+        unresolved.push(fileId);
+        continue;
       }
-      if (!IMAGE_MIME_TYPES.has(file.mimeType)) continue;
-      const permissions = await this.drive.listPermissions(fileId);
-      await Promise.all(
-        permissions
-          .filter((permission) => permission.type === "anyone")
-          .map((permission) =>
-            this.drive.deletePermission(fileId, permission.id),
-          ),
-      );
+      if (!IMAGE_MIME_TYPES.has(file.mimeType)) {
+        unresolved.push(fileId);
+        continue;
+      }
+      try {
+        const permissions = await this.drive.listPermissions(fileId);
+        const results = await Promise.allSettled(
+          permissions
+            .filter((permission) => permission.type === "anyone")
+            .map((permission) =>
+              this.drive.deletePermission(fileId, permission.id),
+            ),
+        );
+        if (results.some((result) => result.status === "rejected")) {
+          unresolved.push(fileId);
+        }
+      } catch {
+        unresolved.push(fileId);
+      }
     }
+    return unresolved;
+  }
+
+  async getManagedImage(
+    setup: MenuDriveSetup,
+    fileId: string,
+  ): Promise<DriveFileMetadata> {
+    const { settingsFileId, ...settingsInput } = setup;
+    const parsed = menuDriveSettingsSchema.parse(settingsInput);
+    return this.requireManagedImage(
+      {
+        ...parsed,
+        publishedMenuZipFileId: setup.publishedMenuZipFileId,
+        settingsFileId,
+      },
+      fileId,
+    );
+  }
+
+  private async requireManagedImage(
+    setup: MenuDriveSetup,
+    fileId: string,
+  ): Promise<DriveFileMetadata> {
+    const file = await this.requireManagedFile(fileId, "image");
+    const allowedParents = new Set(Object.values(setup.imageFolderIds));
+    if (
+      !IMAGE_MIME_TYPES.has(file.mimeType) ||
+      !file.parents.some((parentId) => allowedParents.has(parentId))
+    ) {
+      throw new DriveError("forbidden", {
+        message:
+          "The selected image is not inside this menu's managed image folders.",
+      });
+    }
+    return file;
   }
 
   private async requireManagedFile(
@@ -575,15 +1141,115 @@ export class MenuDriveService {
     return file;
   }
 
+  private assertExpectedEtag(
+    file: DriveFileMetadata,
+    expectedEtag: string | undefined,
+    label: string,
+  ): void {
+    if (!expectedEtag) {
+      throw new DriveError("precondition_required", {
+        message: `Reload the ${label} before publishing.`,
+      });
+    }
+    if (!file.etag) {
+      throw new DriveError("invalid_response", {
+        message: `Google Drive did not return a version identifier for the ${label}.`,
+      });
+    }
+    if (file.etag !== expectedEtag) {
+      throw new DriveError("conflict", {
+        status: 412,
+        message: `The ${label} changed since it was loaded.`,
+      });
+    }
+  }
+
+  private async persistAssetCleanupQueue(
+    setup: MenuDriveSetup,
+    reconciledFileIds: Iterable<string>,
+    unresolvedFileIds: Iterable<string>,
+    pendingPublishedJsonSync: boolean,
+    now: Date,
+  ): Promise<void> {
+    const reconciled = new Set(reconciledFileIds);
+    const unresolved = new Set(unresolvedFileIds);
+    let lastConflict: unknown;
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const metadata = await this.requireManagedFile(
+        setup.settingsFileId,
+        "settings",
+      );
+      if (!metadata.etag) {
+        throw new DriveError("invalid_response", {
+          message:
+            "Google Drive did not return a settings version identifier.",
+        });
+      }
+      const current = menuDriveSettingsSchema.parse(
+        await this.drive.downloadJson(setup.settingsFileId),
+      );
+      const next = new Set(current.pendingAssetCleanupFileIds);
+      for (const fileId of reconciled) next.delete(fileId);
+      for (const fileId of unresolved) next.add(fileId);
+      const pendingAssetCleanupFileIds = [...next].sort();
+      const unchanged =
+        pendingAssetCleanupFileIds.length ===
+          current.pendingAssetCleanupFileIds.length &&
+        pendingAssetCleanupFileIds.every(
+          (fileId, index) =>
+            fileId ===
+            [...current.pendingAssetCleanupFileIds].sort()[index],
+        ) &&
+        pendingPublishedJsonSync ===
+          current.pendingPublishedJsonSync;
+      if (unchanged) return;
+
+      try {
+        await this.drive.updateJsonFile(
+          setup.settingsFileId,
+          {
+            ...current,
+            pendingAssetCleanupFileIds,
+            pendingPublishedJsonSync,
+            updatedAt: now.toISOString(),
+          },
+          { expectedEtag: metadata.etag },
+        );
+        return;
+      } catch (error) {
+        if (
+          error instanceof DriveError &&
+          error.code === "conflict"
+        ) {
+          lastConflict = error;
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw (
+      lastConflict ??
+      new DriveError("conflict", {
+        message: "The image cleanup queue changed concurrently.",
+      })
+    );
+  }
+
   private async validateSetupGraph(
     setup: MenuDriveSetup,
     settingsFile?: DriveFileMetadata,
-  ): Promise<void> {
+  ): Promise<{
+    draft: DriveFileMetadata;
+    published: DriveFileMetadata;
+    publishedZip: DriveFileMetadata;
+  }> {
     const [
       root,
       settings,
       draft,
       published,
+      publishedZip,
       imageRoot,
       logo,
       cover,
@@ -596,6 +1262,10 @@ export class MenuDriveService {
         : this.requireManagedFile(setup.settingsFileId, "settings"),
       this.requireManagedFile(setup.draftMenuFileId, "draft"),
       this.requireManagedFile(setup.publishedMenuFileId, "published"),
+      this.requireManagedFile(
+        setup.publishedMenuZipFileId,
+        "published-zip",
+      ),
       this.requireManagedFile(setup.imageRootFolderId, "images-root"),
       this.requireManagedFile(setup.imageFolderIds.logo, "images-logo"),
       this.requireManagedFile(setup.imageFolderIds.cover, "images-cover"),
@@ -615,6 +1285,7 @@ export class MenuDriveService {
       settings.mimeType === DRIVE_JSON_MIME_TYPE &&
       draft.mimeType === DRIVE_JSON_MIME_TYPE &&
       published.mimeType === DRIVE_JSON_MIME_TYPE &&
+      publishedZip.mimeType === DRIVE_ZIP_MIME_TYPE &&
       imageRoot.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       logo.mimeType === DRIVE_FOLDER_MIME_TYPE &&
       cover.mimeType === DRIVE_FOLDER_MIME_TYPE &&
@@ -623,6 +1294,7 @@ export class MenuDriveService {
       hasParent(settings, root) &&
       hasParent(draft, root) &&
       hasParent(published, root) &&
+      hasParent(publishedZip, root) &&
       hasParent(imageRoot, root) &&
       hasParent(logo, imageRoot) &&
       hasParent(cover, imageRoot) &&
@@ -633,6 +1305,7 @@ export class MenuDriveService {
         message: "The Google Drive menu folder structure is invalid.",
       });
     }
+    return { draft, published, publishedZip };
   }
 }
 

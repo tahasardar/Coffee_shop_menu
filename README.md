@@ -5,7 +5,7 @@ the published menu; an owner or barista uses the private `/admin` workspace to
 edit a draft and deliberately publish it. There is no ordering, cart, checkout,
 payment, reservation, delivery, customer account, marketplace, or database.
 
-The included demo business is **Mēz Café**. Replace its profile, menu, images,
+The included demo business is **Daily Dose Cafe**. Replace its profile, menu, images,
 languages, currency, and theme from the admin workspace.
 
 ## What is included
@@ -29,40 +29,52 @@ The public and private paths do not share credentials or data sources.
 
 | Surface | Access | Data path |
 | --- | --- | --- |
-| `/` | Public | Server reads the stable public Drive file; development/test can use the bundled mock menu |
-| `/api/public/menu` | Public | Validates and returns `published-menu.json` with ETag/CDN cache headers |
+| `/` | Public | Server lists the dedicated public Drive folder and validates its stable JSON; development/test can use the bundled mock menu |
+| `/api/public/menu` | Public | Returns the validated `published-menu.json` with ETag/CDN cache headers |
 | `/api/public/assets/:fileId` | Public | Proxies only image IDs referenced by the current published menu |
 | `/login`, `/api/auth/*` | Public entry point | Google OAuth and the encrypted Auth.js session |
 | `/admin/*` | Allowlisted Google users | Loads the private Drive draft and provides the editor |
 | `/api/drive/*` | Authenticated admin only | Setup, status, draft save, publish, and private image operations |
 
-Drive mode creates this app-owned structure:
+Drive mode keeps the editing workspace private and grants public access only to
+its dedicated publication child folder:
 
 ```text
-Cafe Digital Menu/
-├── settings.json             private
-├── draft-menu.json           private
-├── published-menu.json       anyone-with-link reader
-└── images/
-    ├── logo/                 private unless currently published
-    ├── cover/                private unless currently published
-    ├── categories/           private unless currently published
-    └── items/                private unless currently published
+Cafe Digital Menu/                  private
+├── settings.json                   private
+├── draft-menu.json                 private
+├── images/                         private source images
+│   ├── logo/
+│   ├── cover/
+│   ├── categories/
+│   └── items/
+└── Daily Dose Public Menu/         anyone-with-link reader
+    ├── published-menu.json         canonical, stable file ID
+    ├── manifest.json               advisory integrity/resource metadata
+    └── assets/                     derived public image copies only
 ```
 
 `settings.json` stores the managed file/folder graph. `draft-menu.json` may
 contain hidden entities and internal notes. Publishing validates the draft,
 projects it through an explicit public-field allowlist, removes hidden
-categories/items and private preview URLs, increments the revision, and updates
-the existing `published-menu.json` in place. Only images referenced by that
-published result receive public-reader permission; images removed from the live
-menu are made private again.
+categories/items and private preview URLs, increments the revision, copies only
+referenced images into the public `assets` folder, rewrites every image ID to
+its derived public-copy ID, and updates the existing `published-menu.json` in
+place. Private originals never become public. Retired public copies are cleaned
+up after the canonical JSON commit.
+
+`manifest.json` records the revision, timestamp, exact menu SHA-256, and a
+deterministically ordered list of the canonical JSON plus public assets,
+including their public file IDs, optional Drive resource keys, MIME types,
+sizes, and hashes. It is advisory: a missing or temporarily stale manifest
+never blocks a schema-valid canonical JSON after publishing.
 
 The customer path never uses an administrator OAuth token. It reads the
-publicly shared JSON and published images with a server-only, Drive-API-restricted
-API key. Public image requests are checked against the current published JSON
-before Drive is contacted, so the asset endpoint cannot act as a general Drive
-proxy.
+public folder through fixed Google Drive API endpoints with a server-only,
+Drive-API-restricted API key; it never scrapes Drive HTML. Folder links are
+parsed only for their validated folder ID and optional resource key. Image IDs
+are checked against the current published menu before Drive is contacted, so
+the public asset endpoint cannot act as a general Drive proxy.
 
 Access and refresh tokens remain in an encrypted, HTTP-only, `SameSite=Lax`
 session cookie. They are never returned in the session object and are never
@@ -105,22 +117,22 @@ Copy `.env.example` to `.env.local`. Never commit `.env.local`.
 | `AUTH_SECRET` | Drive mode/production | Encrypts and signs the Auth.js session. Generate with `openssl rand -base64 32`. |
 | `GOOGLE_CLIENT_ID` | Drive mode/production | OAuth 2.0 Web application client ID. |
 | `GOOGLE_CLIENT_SECRET` | Drive mode/production | OAuth client secret; server-only. |
-| `GOOGLE_DRIVE_PUBLIC_API_KEY` | Live public menu | Server-only standard API key restricted to the Google Drive API. |
-| `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID` | After first setup | Stable ID of `published-menu.json`, not a Drive URL or folder ID. |
+| `DATA_DRIVE_LINK` | After first setup | Raw ID or exact `https://drive.google.com/drive/folders/...` share URL for the dedicated public menu folder. Preserve its `resourcekey` query parameter when present. |
+| `GOOGLE_DRIVE_PUBLIC_API_KEY` | Live public menu | Server-only standard API key, restricted to Google Drive API, required for the public folder listing/menu and public asset reads. |
 | `ADMIN_GOOGLE_EMAILS` | Drive mode/production | Comma-separated, case-insensitive exact email allowlist, for example `owner@example.com,manager@example.com`. |
 | `NEXT_PUBLIC_APP_URL` | Yes | Canonical origin only, such as `http://localhost:3000` or `https://menu.example.com`; no trailing path. |
 | `AUTH_URL` | Yes | Auth.js canonical origin. Keep it equal to `NEXT_PUBLIC_APP_URL` so OAuth uses a stable callback host. |
 | `MENU_STORAGE_MODE` | Local development only | `mock` enables the local-only auth/storage sandbox. Any other value selects Drive. Production always enforces OAuth even if set to `mock`. |
 | `PUBLIC_ASSET_RATE_LIMIT` | No | Per-instance public image requests per minute; defaults to `120` and is clamped to at least `20`. |
 
-A local Drive configuration initially leaves the published file ID blank:
+A local Drive configuration initially leaves the public folder link blank:
 
 ```dotenv
 AUTH_SECRET=replace-with-openssl-output
 GOOGLE_CLIENT_ID=replace-with-web-client-id
 GOOGLE_CLIENT_SECRET=replace-with-web-client-secret
 GOOGLE_DRIVE_PUBLIC_API_KEY=replace-with-restricted-api-key
-GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID=
+DATA_DRIVE_LINK=
 ADMIN_GOOGLE_EMAILS=owner@example.com
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 AUTH_URL=http://localhost:3000
@@ -129,6 +141,12 @@ PUBLIC_ASSET_RATE_LIMIT=120
 ```
 
 Restart the dev server after changing `.env.local`.
+
+Older deployments may temporarily retain
+`GOOGLE_DRIVE_PUBLISHED_MENU_ZIP_FILE_ID` or
+`GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID` as read-only migration fallbacks. They
+are not part of a new setup and should be removed after `DATA_DRIVE_LINK` is
+working.
 
 ## Local mock mode and real Drive mode
 
@@ -147,8 +165,8 @@ access to `/admin` without inventing a Google identity and backs Drive API
 routes with an in-memory mock adapter. Before a mock workspace is created, the
 editable draft is retained in browser storage. Mock Drive state resets when the
 Next.js server restarts, and the customer root continues to use the checked-in
-sample menu when no public file ID/API key is configured. Use `/admin/preview`
-to inspect the current draft design.
+sample menu when no public source is configured. Use `/admin/preview` to inspect
+the current draft design.
 
 Mock mode is for UI development, demonstrations, and automated tests. It is not
 a durable database and is deliberately impossible to use as a production auth
@@ -162,11 +180,11 @@ and complete the first setup below. In Drive mode:
 - `/admin` requires Google sign-in.
 - The signed-in email must also appear in `ADMIN_GOOGLE_EMAILS`.
 - The private Drive draft is authoritative after the workspace is connected.
-- Publishing replaces the existing public file rather than creating revisions
-  as separate Drive files.
-- Development/test still use the bundled public menu if the public file ID or
-  API key is absent. Production public API requests fail closed with `503`
-  when required Drive configuration is unavailable.
+- Publishing updates the stable JSON and public image copies in the dedicated
+  public child folder rather than exposing the private workspace.
+- Development/test still use the bundled public menu if no public source is
+  configured. Production public API requests fail closed with `503` when the
+  configured public folder and any migration fallback cannot be read.
 
 To explicitly test the production-style anonymous admin boundary while your
 local file says `mock`, run:
@@ -288,52 +306,66 @@ Create a separate **standard API key** in **APIs & Services → Credentials**:
 Google notes that a standard key identifies the project for API/quota purposes
 but does not authenticate a principal. See
 [Manage API keys](https://cloud.google.com/docs/authentication/api-keys).
-The Drive file's public-reader permission is what permits the read.
+The public folder's anyone-reader permission permits the reads; the API key is
+still required to issue the fixed-host `files.list` request. The server queries
+only direct children of the configured folder ID and requests a strict metadata
+field set. It never opens or scrapes the Drive sharing page.
 
-## First Drive setup and the stable published file ID
+## First Drive setup and `DATA_DRIVE_LINK`
 
 Use the same Google account and OAuth client for initial setup and later
 reconnections.
 
 1. Set local/hosted OAuth variables, `ADMIN_GOOGLE_EMAILS`,
-   `NEXT_PUBLIC_APP_URL`, and `MENU_STORAGE_MODE=drive`. The published file ID
-   may remain blank for the first run.
+   `NEXT_PUBLIC_APP_URL`, `GOOGLE_DRIVE_PUBLIC_API_KEY`, and
+   `MENU_STORAGE_MODE=drive`. `DATA_DRIVE_LINK` may remain blank for the first
+   run.
 2. Start or deploy the site and open `/admin`.
 3. Continue with Google using an allowlisted/test-user account and approve the
    displayed `drive.file` access.
 4. Open **Settings**. When the connection says it is ready, choose
    **Create Drive workspace**.
 5. The idempotent setup creates or reconnects the app-owned folder tree, creates
-   the private draft/settings and initial public JSON, grants reader access to
-   the public JSON, and saves the current draft.
-6. Copy the **Published menu file ID** shown in Settings. Copy only the ID—for
-   example the `FILE_ID` portion of
-   `https://drive.google.com/file/d/FILE_ID/view`—not the URL.
-7. Add it as `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID`:
+   the private draft/settings/source-image folders and the dedicated **Daily
+   Dose Public Menu** child folder, grants reader access only to that public
+   child, and saves the current draft.
+6. Copy the **Public menu folder** value shown in Settings. Use either its raw
+   folder ID or the exact
+   `https://drive.google.com/drive/folders/FOLDER_ID` share URL. If Google adds
+   `resourcekey=...`, keep it. Do not use the private workspace root, the
+   `assets` subfolder, a file link, or a URL from another host.
+7. Add it as `DATA_DRIVE_LINK`:
 
    - Locally: update `.env.local` and restart Next.js.
    - Vercel: **Project → Settings → Environment Variables**, add it to the
      relevant Production/Preview/Development environments, then redeploy once.
 
 8. Open **Publish**, review validation, and publish. Later publishes update the
-   same file ID, so they do not require an environment change or redeploy.
+   same public folder and JSON file IDs, so they do not require an environment
+   change or redeploy.
 
 The setup endpoint is safe to retry: it looks for files carrying this
 application's Drive metadata and reuses them. It does not adopt an unrelated
 folder that merely has the same name.
+
+Google can require a resource key for anyone-with-link files. The reader accepts
+only `resourcekey` and `usp` on the exact Drive folder URL, validates the
+resource key as an opaque URL-safe value, and sends it through the documented
+`X-Goog-Drive-Resource-Keys` API header. See
+[Google Drive resource keys](https://developers.google.com/workspace/drive/api/guides/resource-keys).
 
 ## Deploy to Vercel
 
 1. Push the project to a private repository and import it into Vercel.
 2. Select a Node.js version compatible with `engines.node` (`>=20.9.0`).
 3. Add all production environment variables except the not-yet-created
-   published file ID. Vercel applies changed environment variables only to new
+   `DATA_DRIVE_LINK`. Vercel applies changed environment variables only to new
    deployments; see [Vercel environment variables](https://vercel.com/docs/environment-variables).
 4. Deploy and note the stable `*.vercel.app` production URL.
 5. Add that origin/callback to the Google OAuth Web client, set
    `NEXT_PUBLIC_APP_URL` to the exact HTTPS origin, and redeploy.
-6. Sign in, run **Create Drive workspace**, copy the stable file ID into Vercel,
-   and redeploy once more.
+6. Sign in, run **Create Drive workspace**, copy the dedicated public folder
+   ID/share URL into `DATA_DRIVE_LINK` in Vercel, and redeploy once more.
 7. Publish the reviewed menu and verify `/` in an incognito window.
 
 For a custom domain:
@@ -430,16 +462,26 @@ or app-created file ownership instead.
   disguised, oversized, SVG, GIF, HEIC, and video uploads are rejected.
 - Security headers include CSP, frame denial, MIME sniffing prevention, a
   restrictive permissions policy, and a strict referrer policy.
-- Public menu JSON and referenced images are intentionally
+- The dedicated public folder's menu, manifest, and derived image copies are
+  intentionally
   **anyone-with-the-link readable**. Never enter secrets, staff data, private
   notes, or licensed material that cannot be made public in customer-facing
   fields.
-- The public JSON is capped at 2 MB. The public route uses 60-second
-  revalidation and stale cache headers; global updates may not be literally
-  instantaneous.
+- The Drive folder listing is capped at 64 KB and 100 direct children. The
+  reader rejects incomplete/paginated or malformed listings and requires
+  exactly one direct, non-trashed, `application/json`
+  `published-menu.json`. The JSON is capped at 2 MB and checked against Drive
+  checksums before strict public-menu schema validation.
+- `manifest.json` is bounded and strictly validated when synchronized, including
+  menu/asset hashes, paths, IDs, MIME types, sizes, ordering, and resource keys.
+  Because JSON is the publishing commit, a missing/stale manifest remains
+  advisory and cannot take the live menu down.
+- The public route uses 60-second revalidation, Drive version/checksum caches, a
+  last-known in-memory menu, and stale cache headers; global updates may not be
+  literally instantaneous.
 - The bundled public fallback is useful during development. A production
-  deployment must configure and verify the real file ID/API key; do not treat
-  demo content as a disaster-recovery database.
+  deployment must configure and verify `DATA_DRIVE_LINK` and the restricted API
+  key; do not treat demo content as a disaster-recovery database.
 - `PUBLIC_ASSET_RATE_LIMIT` is an in-memory, per-instance safeguard. It is not a
   globally coordinated Vercel rate limiter. Add an external durable limiter if
   abuse or high traffic warrants one.
@@ -487,18 +529,22 @@ account, available Drive quota, and an unexpired session.
 
 ### Public menu returns `503` or shows fallback content
 
-Check that both `GOOGLE_DRIVE_PUBLISHED_MENU_FILE_ID` and
-`GOOGLE_DRIVE_PUBLIC_API_KEY` exist in the environment serving that deployment.
-The ID must be the JSON file ID, the file must retain anyone-reader permission,
-the API key must allow Drive API calls, and an environment change requires a
-new Vercel deployment.
+Check `DATA_DRIVE_LINK` and `GOOGLE_DRIVE_PUBLIC_API_KEY` in the environment
+serving that deployment. The link must be the dedicated public folder's raw ID
+or exact `drive.google.com/drive/folders/...` URL—not the private root, assets
+subfolder, or JSON file. Keep a supplied `resourcekey`; remove unsupported query
+parameters. Confirm the public folder retains anyone-reader permission and
+contains exactly one direct `published-menu.json` with JSON MIME type. The API
+key must allow Drive API requests. Environment changes require a new Vercel
+deployment.
 
 ### Public images show placeholders
 
-Publish again to repair reader permissions, confirm the item/category still
-references the managed image file ID, and check Drive quota. A private,
-unreferenced, unsupported, oversized, or arbitrary Drive file is intentionally
-replaced with a placeholder/not-found response.
+Publish again to rebuild public copies/resource metadata, confirm the
+item/category references the rewritten public-copy file ID, and check Drive
+quota. A private source, unreferenced, retired, unsupported, oversized, or
+arbitrary Drive file is intentionally replaced with a placeholder/not-found
+response.
 
 ### Draft autosave says failed
 
@@ -542,11 +588,11 @@ npm run test:e2e:install
 MENU_STORAGE_MODE=drive npm run test:e2e
 ```
 
-`tests/e2e/public-menu.spec.ts` uses the bundled mock menu and covers desktop
-and mobile rendering, search/empty recovery, sold-out presentation, the item
-dialog, keyboard dismissal, Arabic RTL, horizontal overflow, and axe
-accessibility checks. `tests/e2e/admin-auth.spec.ts` confirms that a signed-out
-visitor cannot enter `/admin`.
+`tests/e2e/public-menu.spec.ts` uses the bundled mock menu and covers the public
+JSON endpoint, desktop/mobile rendering, search/empty recovery, sold-out
+presentation, the item dialog, keyboard dismissal, Arabic RTL, horizontal
+overflow, and axe accessibility checks. `tests/e2e/admin-auth.spec.ts` confirms
+that a signed-out visitor cannot enter `/admin`.
 
 ### Optional live OAuth/Drive acceptance test
 

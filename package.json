@@ -1,5 +1,5 @@
 {
-  "name": "serein-cafe-menu",
+  "name": "daily-dose-cafe-menu",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -36,6 +36,7 @@
     "@radix-ui/react-tabs": "^1.1.21",
     "@radix-ui/react-tooltip": "^1.2.16",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.3",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.27.0",
     "next": "16.2.12",

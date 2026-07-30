@@ -13,6 +13,7 @@ import {
   type DrivePermission,
   type FindDriveChildInput,
   type GoogleTokenProvider,
+  type MoveDriveFileInput,
   type UpdateDriveJsonOptions,
   type UploadDriveFileInput,
 } from "@/lib/drive/types";
@@ -26,6 +27,10 @@ const FILE_FIELDS = [
   "mimeType",
   "parents",
   "appProperties",
+  "ownedByMe",
+  "resourceKey",
+  "trashed",
+  "version",
   "createdTime",
   "modifiedTime",
   "size",
@@ -38,6 +43,10 @@ interface DriveFilePayload {
   mimeType?: unknown;
   parents?: unknown;
   appProperties?: unknown;
+  ownedByMe?: unknown;
+  resourceKey?: unknown;
+  trashed?: unknown;
+  version?: unknown;
   createdTime?: unknown;
   modifiedTime?: unknown;
   size?: unknown;
@@ -93,6 +102,18 @@ function metadataFromPayload(
         )
       : [],
     appProperties: readStringRecord(payload.appProperties),
+    ...(typeof payload.ownedByMe === "boolean"
+      ? { ownedByMe: payload.ownedByMe }
+      : {}),
+    ...(typeof payload.resourceKey === "string"
+      ? { resourceKey: payload.resourceKey }
+      : {}),
+    ...(typeof payload.trashed === "boolean"
+      ? { trashed: payload.trashed }
+      : {}),
+    ...(typeof payload.version === "string"
+      ? { version: payload.version }
+      : {}),
     ...(typeof payload.createdTime === "string"
       ? { createdTime: payload.createdTime }
       : {}),
@@ -467,6 +488,97 @@ export class GoogleDriveRestAdapter implements DriveAdapter {
           : {}),
       },
       body: JSON.stringify(value, null, 2),
+    });
+    return metadataFromPayload(
+      await this.json<DriveFilePayload>(response),
+      response.headers.get("etag"),
+    );
+  }
+
+  async updateFile(
+    fileId: string,
+    bytes: Uint8Array,
+    mimeType: string,
+    options: UpdateDriveJsonOptions = {},
+  ): Promise<DriveFileMetadata> {
+    assertDriveFileId(fileId);
+    const url = new URL(
+      `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(fileId)}`,
+    );
+    url.searchParams.set("uploadType", "media");
+    url.searchParams.set("fields", FILE_FIELDS);
+    const requestBody = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(requestBody).set(bytes);
+    const response = await this.request(url, {
+      method: "PATCH",
+      headers: {
+        "content-type": mimeType,
+        ...(options.expectedEtag
+          ? { "if-match": options.expectedEtag }
+          : {}),
+      },
+      body: requestBody,
+    });
+    return metadataFromPayload(
+      await this.json<DriveFilePayload>(response),
+      response.headers.get("etag"),
+    );
+  }
+
+  async moveFile(
+    fileId: string,
+    input: MoveDriveFileInput,
+  ): Promise<DriveFileMetadata> {
+    assertDriveFileId(fileId);
+    assertDriveFileId(input.addParentId, "Drive destination folder ID");
+    for (const parentId of input.removeParentIds) {
+      assertDriveFileId(parentId, "Drive source folder ID");
+    }
+    const url = new URL(
+      `${DRIVE_API}/files/${encodeURIComponent(fileId)}`,
+    );
+    url.searchParams.set("fields", FILE_FIELDS);
+    url.searchParams.set("addParents", input.addParentId);
+    if (input.removeParentIds.length > 0) {
+      url.searchParams.set(
+        "removeParents",
+        input.removeParentIds.join(","),
+      );
+    }
+    const response = await this.request(url, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json; charset=UTF-8",
+        ...(input.expectedEtag
+          ? { "if-match": input.expectedEtag }
+          : {}),
+      },
+      body: "{}",
+    });
+    return metadataFromPayload(
+      await this.json<DriveFilePayload>(response),
+      response.headers.get("etag"),
+    );
+  }
+
+  async trashFile(
+    fileId: string,
+    options: UpdateDriveJsonOptions = {},
+  ): Promise<DriveFileMetadata> {
+    assertDriveFileId(fileId);
+    const url = new URL(
+      `${DRIVE_API}/files/${encodeURIComponent(fileId)}`,
+    );
+    url.searchParams.set("fields", FILE_FIELDS);
+    const response = await this.request(url, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json; charset=UTF-8",
+        ...(options.expectedEtag
+          ? { "if-match": options.expectedEtag }
+          : {}),
+      },
+      body: JSON.stringify({ trashed: true }),
     });
     return metadataFromPayload(
       await this.json<DriveFilePayload>(response),

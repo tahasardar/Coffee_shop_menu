@@ -275,7 +275,10 @@ export default function AppearancePage() {
             </Panel>
           </div>
 
-          <aside className="admin-section-stack">
+          <aside
+            className="admin-section-stack"
+            aria-label="Color mode settings"
+          >
             <Panel>
               <PanelHeader
                 title="Color mode"

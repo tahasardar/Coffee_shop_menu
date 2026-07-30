@@ -30,7 +30,7 @@ describe("opening-hours logic", () => {
   });
 
   it("handles a period continuing after midnight", () => {
-    // Friday's 10:00–00:30 period remains open on Saturday at 00:15.
+    // Friday's 08:00–01:00 period remains open on Saturday at 00:15.
     expect(
       isBusinessOpenAt(
         hours,
@@ -42,7 +42,7 @@ describe("opening-hours logic", () => {
       isBusinessOpenAt(
         hours,
         "Asia/Baghdad",
-        new Date("2026-07-31T21:30:00.000Z"),
+        new Date("2026-07-31T22:00:00.000Z"),
       ),
     ).toBe(false);
   });
@@ -56,7 +56,7 @@ describe("opening-hours logic", () => {
     expect(status).toMatchObject({
       isOpen: false,
       nextOpenDay: 1,
-      nextOpenTime: "07:30",
+      nextOpenTime: "08:00",
     });
   });
 
@@ -76,4 +76,3 @@ describe("opening-hours logic", () => {
     expect(result.success).toBe(false);
   });
 });
-

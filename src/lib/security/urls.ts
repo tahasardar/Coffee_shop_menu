@@ -162,6 +162,50 @@ export function buildGoogleDriveMediaUrl(
   return url;
 }
 
+export const googleDriveFolderChildrenFields =
+  "kind,incompleteSearch,nextPageToken,files(id,name,mimeType,size,md5Checksum,sha256Checksum,modifiedTime,version,parents,trashed,resourceKey)";
+
+export function buildGoogleDriveFolderChildrenListUrl(
+  folderId: string,
+  apiKey: string,
+): URL {
+  assertDriveFileId(folderId);
+  const normalizedKey = apiKey.trim();
+  if (
+    normalizedKey.length === 0 ||
+    normalizedKey.length > 1_024 ||
+    CONTROL_CHARACTERS.test(apiKey)
+  ) {
+    throw new TypeError("Google Drive API key is invalid.");
+  }
+
+  const url = new URL("https://www.googleapis.com/drive/v3/files");
+  url.searchParams.set(
+    "q",
+    `'${folderId}' in parents and trashed = false`,
+  );
+  url.searchParams.set("spaces", "drive");
+  url.searchParams.set("orderBy", "name");
+  url.searchParams.set("pageSize", "100");
+  url.searchParams.set("fields", googleDriveFolderChildrenFields);
+  url.searchParams.set("key", normalizedKey);
+  return url;
+}
+
+/**
+ * Fixed-host fallback for a small, anyone-readable Drive download when a
+ * standard API key is unavailable. Callers must reject redirects so this URL
+ * cannot turn into an open redirect/SSRF primitive.
+ */
+export function buildGoogleDrivePublicDownloadUrl(fileId: string): URL {
+  assertDriveFileId(fileId);
+  const url = new URL("https://drive.usercontent.google.com/download");
+  url.searchParams.set("id", fileId);
+  url.searchParams.set("export", "download");
+  url.searchParams.set("confirm", "t");
+  return url;
+}
+
 export function buildGoogleDriveMetadataUrl(
   fileId: string,
   fields: readonly string[],

@@ -293,6 +293,7 @@ function ItemRow({
           </strong>
           <small>{description}</small>
           <span className="admin-mobile-list-meta">
+            <span className="admin-mobile-item-price">{priceLabel}</span>
             <Badge>{categoryName}</Badge>
             <Badge tone={item.isAvailable ? "success" : "warning"}>
               {item.isAvailable ? "Available" : "Sold out"}

@@ -1,6 +1,7 @@
 export const DRIVE_FOLDER_MIME_TYPE =
   "application/vnd.google-apps.folder" as const;
 export const DRIVE_JSON_MIME_TYPE = "application/json" as const;
+export const DRIVE_ZIP_MIME_TYPE = "application/zip" as const;
 
 export interface DriveFileMetadata {
   id: string;
@@ -8,6 +9,10 @@ export interface DriveFileMetadata {
   mimeType: string;
   parents: string[];
   appProperties: Readonly<Record<string, string>>;
+  ownedByMe?: boolean;
+  resourceKey?: string;
+  trashed?: boolean;
+  version?: string;
   createdTime?: string;
   modifiedTime?: string;
   size?: number;
@@ -51,6 +56,12 @@ export interface UpdateDriveJsonOptions {
   expectedEtag?: string;
 }
 
+export interface MoveDriveFileInput {
+  addParentId: string;
+  removeParentIds: string[];
+  expectedEtag?: string;
+}
+
 export interface UploadDriveFileInput {
   name: string;
   parentId: string;
@@ -73,6 +84,20 @@ export interface DriveAdapter {
   updateJsonFile(
     fileId: string,
     value: unknown,
+    options?: UpdateDriveJsonOptions,
+  ): Promise<DriveFileMetadata>;
+  updateFile(
+    fileId: string,
+    bytes: Uint8Array,
+    mimeType: string,
+    options?: UpdateDriveJsonOptions,
+  ): Promise<DriveFileMetadata>;
+  moveFile(
+    fileId: string,
+    input: MoveDriveFileInput,
+  ): Promise<DriveFileMetadata>;
+  trashFile(
+    fileId: string,
     options?: UpdateDriveJsonOptions,
   ): Promise<DriveFileMetadata>;
   uploadFile(input: UploadDriveFileInput): Promise<DriveFileMetadata>;

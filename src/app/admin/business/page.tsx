@@ -431,7 +431,10 @@ export default function BusinessPage() {
             </Panel>
           </div>
 
-          <aside className="admin-section-stack">
+          <aside
+            className="admin-section-stack"
+            aria-label="Locale and currency settings"
+          >
             <Panel>
               <PanelHeader
                 title="Locale and currency"

@@ -2,6 +2,7 @@ import { isDriveFileId } from "@/lib/drive/file-id";
 import {
   getRequestDriveContext,
   privateApiErrorResponse,
+  requireDriveSetup,
 } from "@/lib/server/api/drive-route";
 
 export const runtime = "nodejs";
@@ -33,11 +34,10 @@ export async function GET(request: Request, context: PrivateAssetContext) {
       );
     }
 
-    const { adapter } = await getRequestDriveContext(request);
-    const metadata = await adapter.getFile(fileId);
+    const { adapter, service } = await getRequestDriveContext(request);
+    const setup = await requireDriveSetup(service);
+    const metadata = await service.getManagedImage(setup, fileId);
     if (
-      metadata.appProperties.cafeDigitalMenu !== "v1" ||
-      metadata.appProperties.role !== "image" ||
       !PRIVATE_IMAGE_TYPES.has(metadata.mimeType) ||
       (metadata.size != null && metadata.size > MAX_PRIVATE_IMAGE_BYTES)
     ) {

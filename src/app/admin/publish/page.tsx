@@ -8,14 +8,16 @@ import {
   CheckCircle2,
   ChevronRight,
   CloudUpload,
+  Copy,
   Eye,
-  FileJson2,
+  FileArchive,
   RefreshCw,
   Send,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useAdminEditor } from "@/components/admin/editor-context";
 import {
   Badge,
@@ -56,6 +58,7 @@ export default function PublishPage() {
     driveConfigured,
     hasUnpublishedChanges,
     publishedRevision,
+    publishedZipFileId,
     lastPublishedAt,
     publishing,
     validateForPublish,
@@ -66,6 +69,7 @@ export default function PublishPage() {
     | { state: "success"; revision: number; publishedAt: string }
     | { state: "error"; message: string }
   >({ state: "idle" });
+  const [zipIdCopied, setZipIdCopied] = useState(false);
 
   const schemaIssues = validateForPublish();
   const issueViews = useMemo(() => {
@@ -103,8 +107,8 @@ export default function PublishPage() {
             : "Reconnect Google Drive",
         description:
           driveStatus === "connected"
-            ? "First-time setup creates the stable public menu file."
-            : "Publishing needs permission to update the public menu file.",
+            ? "First-time setup creates the stable public menu bundle."
+            : "Publishing needs permission to update the public menu bundle.",
         href: "/admin/settings",
       });
     }
@@ -140,13 +144,24 @@ export default function PublishPage() {
     }
   }
 
+  async function copyZipFileId() {
+    if (!publishedZipFileId) return;
+    try {
+      await navigator.clipboard.writeText(publishedZipFileId);
+      setZipIdCopied(true);
+      window.setTimeout(() => setZipIdCopied(false), 1600);
+    } catch {
+      toast.error("Clipboard access was blocked. Select and copy the ZIP ID.");
+    }
+  }
+
   if (result.state === "success") {
     return (
       <>
         <PageHeader
           eyebrow="Published"
           title="Your menu is live"
-          description="The public file was safely replaced and customers can now see your latest menu."
+          description="The public ZIP bundle and JSON backup were safely updated, and customers can now see your latest menu."
         />
         <Panel className="admin-publish-success">
           <div>
@@ -176,8 +191,25 @@ export default function PublishPage() {
                 dateStyle: "medium",
                 timeStyle: "short",
               }).format(new Date(result.publishedAt))}
-              . The stable public file ID did not change.
+              . The stable published-menu.zip file ID did not change.
             </p>
+            <div className="admin-file-id-box">
+              <span>
+                <small>Stable published-menu.zip file ID</small>
+                <code>
+                  {publishedZipFileId || "Not created or configured yet"}
+                </code>
+              </span>
+              <Button
+                variant="secondary"
+                size="small"
+                onClick={() => void copyZipFileId()}
+                disabled={!publishedZipFileId}
+              >
+                {zipIdCopied ? <Check size={14} /> : <Copy size={14} />}
+                {zipIdCopied ? "Copied" : "Copy ZIP ID"}
+              </Button>
+            </div>
             <div className="admin-page-actions" style={{ justifyContent: "center" }}>
               <Link
                 href="/"
@@ -202,7 +234,7 @@ export default function PublishPage() {
       <PageHeader
         eyebrow="Publishing"
         title="Review and publish"
-        description="Run a final safety check, then replace the existing public menu file. Your last valid menu stays live if anything fails."
+        description="Run a final safety check, then update the stable public ZIP bundle and JSON backup. Your last valid menu stays live if anything fails."
         actions={
           publishedRevision ? (
             <Badge tone={hasUnpublishedChanges ? "warning" : "success"} dot>
@@ -282,14 +314,14 @@ export default function PublishPage() {
                   copy: "Checks relationships, prices, translations, links, and image references.",
                 },
                 {
-                  icon: FileJson2,
+                  icon: FileArchive,
                   title: "Removes private information",
-                  copy: "Hidden content, internal notes, Drive setup, and administrator details never cross the boundary.",
+                  copy: "Builds published-menu.zip from an explicit allowlist, so hidden content and administrator details stay private.",
                 },
                 {
                   icon: CloudUpload,
-                  title: "Replaces the stable public file",
-                  copy: "The existing Drive file is updated in place, keeping its public URL and file ID.",
+                  title: "Updates the stable public files",
+                  copy: "The primary ZIP bundle is replaced in place and published-menu.json is retained as a compatibility backup.",
                 },
               ].map(({ icon: Icon, title, copy }) => (
                 <div className="admin-publish-process__item" key={title}>
@@ -306,7 +338,10 @@ export default function PublishPage() {
           </Panel>
         </div>
 
-        <aside className="admin-section-stack">
+        <aside
+          className="admin-section-stack"
+          aria-label="Pre-publish checks"
+        >
           <Panel>
             <PanelHeader
               title="Pre-publish checks"
@@ -344,7 +379,7 @@ export default function PublishPage() {
                     ["Business profile", "Required identity fields are valid."],
                     ["Menu structure", "Categories and item links are valid."],
                     ["Privacy", "Hidden and private fields will be removed."],
-                    ["Google Drive", "Public menu file is ready to update."],
+                    ["Google Drive", "Public ZIP bundle is ready to update."],
                   ].map(([title, description]) => (
                     <div className="admin-validation-item" key={title}>
                       <span>
@@ -379,6 +414,23 @@ export default function PublishPage() {
                     }).format(lastPublishedAt)}`
                   : "Publish once to create the customer-facing version."}
               </p>
+              <div className="admin-file-id-box">
+                <span>
+                  <small>Stable published-menu.zip file ID</small>
+                  <code>
+                    {publishedZipFileId || "Not created or configured yet"}
+                  </code>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => void copyZipFileId()}
+                  disabled={!publishedZipFileId}
+                >
+                  {zipIdCopied ? <Check size={14} /> : <Copy size={14} />}
+                  {zipIdCopied ? "Copied" : "Copy ZIP ID"}
+                </Button>
+              </div>
               {publishedRevision ? (
                 <Link href="/" target="_blank">
                   Open live menu <ArrowRight size={13} />

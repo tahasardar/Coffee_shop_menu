@@ -10,6 +10,7 @@ import {
   type DriveFileMetadata,
   type DrivePermission,
   type FindDriveChildInput,
+  type MoveDriveFileInput,
   type UpdateDriveJsonOptions,
   type UploadDriveFileInput,
 } from "./types";
@@ -24,6 +25,7 @@ interface MockFile {
 export interface MockDriveSnapshotFile {
   metadata: DriveFileMetadata;
   text?: string;
+  bytes?: Uint8Array;
   permissions: DrivePermission[];
 }
 
@@ -47,7 +49,7 @@ export class MockDriveAdapter implements DriveAdapter {
       assertDriveFileId(file.metadata.id);
       this.files.set(file.metadata.id, {
         metadata: cloneMetadata(file.metadata),
-        bytes: encoder.encode(file.text ?? ""),
+        bytes: file.bytes?.slice() ?? encoder.encode(file.text ?? ""),
         permissions: file.permissions.map((permission) => ({
           ...permission,
         })),
@@ -57,8 +59,12 @@ export class MockDriveAdapter implements DriveAdapter {
   }
 
   private nextId(): string {
-    this.sequence += 1;
-    return `mockDriveFile_${String(this.sequence).padStart(20, "0")}`;
+    let id: string;
+    do {
+      this.sequence += 1;
+      id = `mockDriveFile_${String(this.sequence).padStart(20, "0")}`;
+    } while (this.files.has(id));
+    return id;
   }
 
   private requireFile(fileId: string): MockFile {
@@ -92,6 +98,10 @@ export class MockDriveAdapter implements DriveAdapter {
       mimeType,
       parents: parentId ? [parentId] : [],
       appProperties: { ...appProperties },
+      ownedByMe: true,
+      resourceKey: `mockResourceKey_${id}`,
+      trashed: false,
+      version: "1",
       createdTime: now,
       modifiedTime: now,
       size: bytes.byteLength,
@@ -114,6 +124,7 @@ export class MockDriveAdapter implements DriveAdapter {
     }
     for (const file of this.files.values()) {
       if (
+        file.metadata.trashed !== true &&
         file.metadata.name === input.name &&
         (input.parentId
           ? file.metadata.parents.includes(input.parentId)
@@ -195,6 +206,92 @@ export class MockDriveAdapter implements DriveAdapter {
       modifiedTime: new Date().toISOString(),
       size: file.bytes.byteLength,
       etag: `"mock-${fileId}-${file.version}"`,
+      version: String(file.version),
+    };
+    return cloneMetadata(file.metadata);
+  }
+
+  async updateFile(
+    fileId: string,
+    bytes: Uint8Array,
+    mimeType: string,
+    options: UpdateDriveJsonOptions = {},
+  ): Promise<DriveFileMetadata> {
+    const file = this.requireFile(fileId);
+    if (
+      options.expectedEtag &&
+      options.expectedEtag !== file.metadata.etag
+    ) {
+      throw new DriveError("conflict", { status: 412 });
+    }
+    file.bytes = bytes.slice();
+    file.version += 1;
+    file.metadata = {
+      ...file.metadata,
+      mimeType,
+      modifiedTime: new Date().toISOString(),
+      size: file.bytes.byteLength,
+      etag: `"mock-${fileId}-${file.version}"`,
+      version: String(file.version),
+    };
+    return cloneMetadata(file.metadata);
+  }
+
+  async moveFile(
+    fileId: string,
+    input: MoveDriveFileInput,
+  ): Promise<DriveFileMetadata> {
+    const file = this.requireFile(fileId);
+    const parent = this.requireFile(input.addParentId);
+    if (parent.metadata.mimeType !== DRIVE_FOLDER_MIME_TYPE) {
+      throw new DriveError("invalid_response", {
+        message: "The selected Drive parent is not a folder.",
+      });
+    }
+    if (
+      input.expectedEtag &&
+      input.expectedEtag !== file.metadata.etag
+    ) {
+      throw new DriveError("conflict", { status: 412 });
+    }
+    const removed = new Set(input.removeParentIds);
+    file.version += 1;
+    file.metadata = {
+      ...file.metadata,
+      parents: [
+        ...file.metadata.parents.filter(
+          (parentId) => !removed.has(parentId),
+        ),
+        input.addParentId,
+      ].filter(
+        (parentId, index, parents) =>
+          parents.indexOf(parentId) === index,
+      ),
+      modifiedTime: new Date().toISOString(),
+      etag: `"mock-${fileId}-${file.version}"`,
+      version: String(file.version),
+    };
+    return cloneMetadata(file.metadata);
+  }
+
+  async trashFile(
+    fileId: string,
+    options: UpdateDriveJsonOptions = {},
+  ): Promise<DriveFileMetadata> {
+    const file = this.requireFile(fileId);
+    if (
+      options.expectedEtag &&
+      options.expectedEtag !== file.metadata.etag
+    ) {
+      throw new DriveError("conflict", { status: 412 });
+    }
+    file.version += 1;
+    file.metadata = {
+      ...file.metadata,
+      trashed: true,
+      modifiedTime: new Date().toISOString(),
+      etag: `"mock-${fileId}-${file.version}"`,
+      version: String(file.version),
     };
     return cloneMetadata(file.metadata);
   }
@@ -250,7 +347,7 @@ export class MockDriveAdapter implements DriveAdapter {
       metadata: cloneMetadata(file.metadata),
       ...(file.metadata.mimeType === DRIVE_JSON_MIME_TYPE
         ? { text: decoder.decode(file.bytes) }
-        : {}),
+        : { bytes: file.bytes.slice() }),
       permissions: file.permissions.map((permission) => ({
         ...permission,
       })),

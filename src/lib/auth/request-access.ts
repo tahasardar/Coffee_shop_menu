@@ -1,11 +1,15 @@
 import { getToken, type JWT } from "next-auth/jwt";
 
-import { auth } from "@/auth";
+import { auth, updateSession } from "@/auth";
 import { isAllowedAdminEmail } from "@/lib/auth/admin";
 import {
   hasUsableAccessToken,
   refreshGoogleAccessToken,
 } from "@/lib/auth/refresh-token";
+import {
+  createSignedAuthTokenUpdate,
+  type SignedAuthTokenUpdate,
+} from "@/lib/auth/token-update";
 
 export type AdminAccessErrorCode =
   | "UNAUTHENTICATED"
@@ -46,6 +50,83 @@ async function readEncryptedAuthToken(request: Request): Promise<JWT | null> {
   });
 }
 
+function assertAuthorizedGoogleToken(token: JWT): void {
+  if (!token.email) {
+    throw new AdminAccessError(
+      "UNAUTHENTICATED",
+      "Sign in with an authorized Google account.",
+      401,
+    );
+  }
+
+  if (
+    token.googleEmailVerified !== true ||
+    !isAllowedAdminEmail(String(token.email))
+  ) {
+    throw new AdminAccessError(
+      "FORBIDDEN",
+      "This verified Google account is not authorized to manage the menu.",
+      403,
+    );
+  }
+}
+
+const pendingRefreshes = new Map<string, Promise<JWT>>();
+
+type InternalSessionUpdate = Parameters<typeof updateSession>[0] & {
+  internalAuthTokenUpdate: SignedAuthTokenUpdate;
+};
+
+async function refreshOnce(token: JWT): Promise<JWT> {
+  const refreshKey = `${token.sub ?? token.email ?? ""}:${String(
+    token.refreshToken ?? "",
+  )}`;
+  const existing = pendingRefreshes.get(refreshKey);
+  if (existing) {
+    return existing;
+  }
+
+  const pending = refreshGoogleAccessToken(token);
+  pendingRefreshes.set(refreshKey, pending);
+
+  try {
+    return await pending;
+  } finally {
+    if (pendingRefreshes.get(refreshKey) === pending) {
+      pendingRefreshes.delete(refreshKey);
+    }
+  }
+}
+
+async function persistRefreshedToken(
+  currentToken: JWT,
+  refreshedToken: JWT,
+): Promise<void> {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    return;
+  }
+
+  const signedUpdate = await createSignedAuthTokenUpdate(
+    currentToken,
+    refreshedToken,
+    secret,
+  );
+  if (!signedUpdate) {
+    return;
+  }
+
+  try {
+    await updateSession({
+      internalAuthTokenUpdate: signedUpdate,
+    } as InternalSessionUpdate);
+  } catch {
+    // The refreshed token is still valid for this request. A later request can
+    // retry persistence rather than turning a successful Google refresh into a
+    // misleading Drive failure.
+  }
+}
+
 export async function requireAdminSession() {
   const session = await auth();
 
@@ -74,7 +155,6 @@ export async function requireAdminSession() {
 export async function requireGoogleDriveAccess(
   request: Request,
 ): Promise<string> {
-  await requireAdminSession();
   let token = await readEncryptedAuthToken(request);
 
   if (!token) {
@@ -85,8 +165,14 @@ export async function requireGoogleDriveAccess(
     );
   }
 
+  assertAuthorizedGoogleToken(token);
+
   if (!hasUsableAccessToken(token)) {
-    token = await refreshGoogleAccessToken(token);
+    const currentToken = token;
+    token = await refreshOnce(currentToken);
+    if (token.accessToken && !token.authError) {
+      await persistRefreshedToken(currentToken, token);
+    }
   }
 
   if (!token.accessToken || token.authError) {
@@ -115,4 +201,3 @@ export function adminAccessErrorResponse(error: unknown): Response | null {
     { status: error.status },
   );
 }
-

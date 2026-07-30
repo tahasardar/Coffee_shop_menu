@@ -21,7 +21,8 @@ export const cropRegionSchema = z.object({
 
 export type CropRegion = z.infer<typeof cropRegionSchema>;
 
-const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+// Leaves room for multipart metadata under Vercel's 4.5 MB request limit.
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const MAX_INPUT_PIXELS = 50_000_000;
 
 const outputSizes: Record<
@@ -104,7 +105,7 @@ export async function processMenuImage({
 }): Promise<ProcessedImage> {
   if (input.byteLength > MAX_UPLOAD_BYTES) {
     throw new ImageProcessingError(
-      "The image is larger than the 12 MB upload limit.",
+      "The compressed image is larger than the 4 MB upload limit.",
       "IMAGE_TOO_LARGE",
       413,
     );
@@ -176,4 +177,3 @@ export async function processMenuImage({
     originalContentType,
   };
 }
-

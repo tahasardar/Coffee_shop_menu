@@ -187,15 +187,11 @@ function normalizeOpeningHours(value: unknown): OpeningDay[] {
 
   if (rows.length > 0) return rows;
 
-  return [
-    { day: 0, isClosed: false, periods: [{ opens: "08:00", closes: "22:00" }] },
-    { day: 1, isClosed: false, periods: [{ opens: "07:30", closes: "23:00" }] },
-    { day: 2, isClosed: false, periods: [{ opens: "07:30", closes: "23:00" }] },
-    { day: 3, isClosed: false, periods: [{ opens: "07:30", closes: "23:00" }] },
-    { day: 4, isClosed: false, periods: [{ opens: "07:30", closes: "23:00" }] },
-    { day: 5, isClosed: false, periods: [{ opens: "08:00", closes: "00:00" }] },
-    { day: 6, isClosed: false, periods: [{ opens: "08:00", closes: "00:00" }] },
-  ];
+  return Array.from({ length: 7 }, (_, day) => ({
+    day,
+    isClosed: false,
+    periods: [{ opens: "08:00", closes: "01:00" }],
+  }));
 }
 
 function normalizePrice(
@@ -329,10 +325,10 @@ export function normalizePublicMenu(input: unknown): PublicMenuView {
     revision: numberValue(menu.revision, 1),
     publishedAt: stringValue(menu.publishedAt) || undefined,
     business: {
-      name: localizedValue(rawBusiness.name, "Morrow Coffee"),
+      name: localizedValue(rawBusiness.name, "Daily Dose Cafe"),
       shortDescription: localizedValue(
         rawBusiness.shortDescription,
-        "Slow mornings, exceptional coffee.",
+        "Your daily coffee, made with care.",
       ),
       about: localizedValue(rawBusiness.about),
       logoUrl:

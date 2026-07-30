@@ -4,6 +4,7 @@ export type DriveErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
+  | "precondition_required"
   | "rate_limited"
   | "quota_exceeded"
   | "invalid_response"
@@ -17,6 +18,8 @@ const FRIENDLY_MESSAGES: Record<DriveErrorCode, string> = {
   forbidden: "Google Drive did not allow this action.",
   not_found: "The requested Google Drive file was not found.",
   conflict: "This Drive file changed since it was loaded.",
+  precondition_required:
+    "Reload the Drive menu before saving or publishing.",
   rate_limited: "Google Drive is temporarily busy. Please try again.",
   quota_exceeded: "The Google Drive storage quota has been exceeded.",
   invalid_response: "Google Drive returned an unexpected response.",
@@ -52,4 +55,3 @@ export class DriveError extends Error {
 export function isDriveError(error: unknown): error is DriveError {
   return error instanceof DriveError;
 }
-
