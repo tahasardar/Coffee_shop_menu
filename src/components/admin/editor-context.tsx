@@ -175,20 +175,49 @@ export function AdminEditorProvider({
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const publishingRef = useRef(false);
 
+  /**
+   * Re-reads the Drive concurrency tokens. Drive exposes no ETag, so these are
+   * file revision identifiers the server hands out. Once the browser's copy goes
+   * stale, every later save and publish fails its precondition and the editor
+   * dead-ends until the page is reloaded, so recovering has to be automatic
+   * rather than something the owner has to guess at.
+   */
+  const resyncDriveTokens = useCallback(async (): Promise<string | null> => {
+    try {
+      const response = await fetch("/api/drive/status", { cache: "no-store" });
+      if (!response.ok) return null;
+      const status = (await response.json()) as DriveStatusResponse;
+      draftEtag.current = status.draftEtag ?? null;
+      publishedEtag.current = status.publishedEtag ?? null;
+      return draftEtag.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const saveDriveDraft = useCallback(
     async (snapshot: MenuDraft): Promise<void> => {
       const operation = saveChain.current
         .catch(() => undefined)
         .then(async () => {
-          draftEtag.current = await saveDraftRemotely(
-            snapshot,
-            draftEtag.current,
-          );
+          try {
+            draftEtag.current = await saveDraftRemotely(
+              snapshot,
+              draftEtag.current,
+            );
+          } catch (error) {
+            // A stale token looks exactly like a real concurrent edit from here,
+            // so re-read it and retry once. A second failure is a real conflict
+            // and is reported.
+            const refreshed = await resyncDriveTokens();
+            if (!refreshed) throw error;
+            draftEtag.current = await saveDraftRemotely(snapshot, refreshed);
+          }
         });
       saveChain.current = operation;
       await operation;
     },
-    [],
+    [resyncDriveTokens],
   );
 
   useEffect(() => {
@@ -600,6 +629,17 @@ export function AdminEditorProvider({
         error?: { message?: string };
       };
       if (!response.ok) {
+        if (response.status === 412 || response.status === 409) {
+          // Nothing was published. Re-read the tokens so pressing publish again
+          // works instead of repeating the same stale precondition failure.
+          const refreshed = await resyncDriveTokens();
+          throw new Error(
+            refreshed
+              ? "The draft version was out of date, so nothing was published. Press Publish menu again."
+              : serverResult.error?.message ||
+                  "The draft changed since it was loaded. Reload the menu before retrying.",
+          );
+        }
         throw new Error(
           response.status === 401 || response.status === 403
             ? "Reconnect Google Drive before publishing."
@@ -626,7 +666,14 @@ export function AdminEditorProvider({
       const draftSynchronized =
         serverResult.draftSynchronized !== false &&
         Boolean(nextDraftEtag);
-      draftEtag.current = draftSynchronized ? nextDraftEtag : null;
+      if (draftSynchronized) {
+        draftEtag.current = nextDraftEtag;
+      } else {
+        // The menu went live but the private draft was not rewritten. Clearing
+        // the token here would fail every later save and publish with a stale
+        // precondition, so re-read the one Drive actually holds.
+        await resyncDriveTokens();
+      }
       storageMode.current = "drive";
       window.localStorage.setItem(STORAGE_MODE_KEY, "drive");
 
@@ -681,7 +728,7 @@ export function AdminEditorProvider({
       publishingRef.current = false;
       setPublishing(false);
     }
-  }, [buildPublicMenu, draft, publishedRevision]);
+  }, [buildPublicMenu, draft, publishedRevision, resyncDriveTokens]);
 
   const value = useMemo<AdminEditorContextValue>(
     () => ({

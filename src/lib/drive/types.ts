@@ -13,6 +13,12 @@ export interface DriveFileMetadata {
   resourceKey?: string;
   trashed?: boolean;
   version?: string;
+  /**
+   * Identifies the file's current content revision. Unlike `version`, which
+   * Drive bumps for metadata-only changes such as permission edits, this moves
+   * only when the bytes change, which is what concurrency checks care about.
+   */
+  headRevisionId?: string;
   createdTime?: string;
   modifiedTime?: string;
   size?: number;

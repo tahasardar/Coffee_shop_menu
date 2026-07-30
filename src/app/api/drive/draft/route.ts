@@ -22,9 +22,13 @@ export async function GET(request: Request) {
     return Response.json(snapshot.draft, {
       headers: {
         "cache-control": "private, no-store",
-        etag: snapshot.file.etag!,
-        "x-published-etag": versions.publishedFile.etag!,
-        "x-manifest-etag": versions.manifestFile.etag!,
+        ...(snapshot.file.etag ? { etag: snapshot.file.etag } : {}),
+        ...(versions.publishedFile.etag
+          ? { "x-published-etag": versions.publishedFile.etag }
+          : {}),
+        ...(versions.manifestFile.etag
+          ? { "x-manifest-etag": versions.manifestFile.etag }
+          : {}),
       },
     });
   } catch (error) {

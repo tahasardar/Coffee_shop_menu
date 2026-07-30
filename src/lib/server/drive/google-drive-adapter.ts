@@ -31,6 +31,7 @@ const FILE_FIELDS = [
   "resourceKey",
   "trashed",
   "version",
+  "headRevisionId",
   "createdTime",
   "modifiedTime",
   "size",
@@ -47,6 +48,7 @@ interface DriveFilePayload {
   resourceKey?: unknown;
   trashed?: unknown;
   version?: unknown;
+  headRevisionId?: unknown;
   createdTime?: unknown;
   modifiedTime?: unknown;
   size?: unknown;
@@ -113,6 +115,9 @@ function metadataFromPayload(
       : {}),
     ...(typeof payload.version === "string"
       ? { version: payload.version }
+      : {}),
+    ...(typeof payload.headRevisionId === "string"
+      ? { headRevisionId: payload.headRevisionId }
       : {}),
     ...(typeof payload.createdTime === "string"
       ? { createdTime: payload.createdTime }

@@ -49,10 +49,50 @@ const roleProperties = (role: string): Record<string, string> => ({
   role,
 });
 
+/**
+ * Drive v3 sends no ETag, so concurrency tokens come from the file itself.
+ * `headRevisionId` is preferred over `version` because Drive bumps `version`
+ * for metadata-only changes — notably the permission edits publishing performs
+ * — which would report a conflict on a file whose content never moved.
+ */
 export function driveVersionToken(
   file: DriveFileMetadata,
 ): string | undefined {
-  return file.etag ?? file.version;
+  return file.etag ?? file.headRevisionId ?? file.version;
+}
+
+/**
+ * Drive omits ETag headers on metadata responses, so `etag` is usually absent
+ * while `version` is present. Callers outside this service need one stable
+ * concurrency token, so every file handed back carries `etag = etag ?? version`
+ * and the optimistic-concurrency helpers below compare against that same token.
+ *
+ * Raw adapter metadata is still used for `If-Match`, which only accepts a real
+ * ETag; see {@link MenuDriveService.ifMatchEtag}.
+ */
+function withVersionToken(file: DriveFileMetadata): DriveFileMetadata {
+  const token = driveVersionToken(file);
+  return token ? { ...file, etag: token } : file;
+}
+
+/**
+ * A write response's own `version` is not a usable precondition: Drive settles
+ * a file's version after the upload, so the counter echoed back can already be
+ * behind what the next `files.get` reports. Callers send their token back as an
+ * optimistic-concurrency check that is validated against a fresh read, so the
+ * token has to be produced by that same kind of read or every write would poison
+ * the next one with a permanent false conflict.
+ */
+async function settledVersionToken(
+  drive: DriveAdapter,
+  file: DriveFileMetadata,
+): Promise<DriveFileMetadata> {
+  try {
+    const token = driveVersionToken(await drive.getFile(file.id));
+    return token ? { ...file, etag: token } : withVersionToken(file);
+  } catch {
+    return withVersionToken(file);
+  }
 }
 
 function jsonBytes(value: unknown): Uint8Array {
@@ -686,11 +726,15 @@ export class MenuDriveService {
         message: "Google Drive did not return a draft version identifier.",
       });
     }
+    // The metadata token wins over the media download's ETag: saveDraft compares
+    // what the caller sends back against the metadata token, so handing out the
+    // download ETag would make every subsequent save look like a conflict.
+    const versionToken = driveVersionToken(file) ?? download.etag;
     return {
       draft: menuDraftSchema.parse(input),
       file: {
         ...file,
-        ...(download.etag ? { etag: download.etag } : {}),
+        ...(versionToken ? { etag: versionToken } : {}),
       },
     };
   }
@@ -763,7 +807,11 @@ export class MenuDriveService {
         });
       }
     }
-    return { draftFile, publishedFile, manifestFile };
+    return {
+      draftFile: withVersionToken(draftFile),
+      publishedFile: withVersionToken(publishedFile),
+      manifestFile: withVersionToken(manifestFile),
+    };
   }
 
   async saveDraft(
@@ -784,12 +832,12 @@ export class MenuDriveService {
       ...(typeof input === "object" && input !== null ? input : {}),
       updatedAt: now.toISOString(),
     });
-    return this.drive.updateJsonFile(draftFileId, draft, {
-      expectedEtag:
-        current.etag === options.expectedEtag
-          ? current.etag
-          : undefined,
-    });
+    return settledVersionToken(
+      this.drive,
+      await this.drive.updateJsonFile(draftFileId, draft, {
+        expectedEtag: this.ifMatchEtag(current, options.expectedEtag),
+      }),
+    );
   }
 
   async publishDraft(
@@ -872,7 +920,12 @@ export class MenuDriveService {
       publishedFile = await this.drive.updateJsonFile(
         parsedSetup.publishedMenuFileId,
         projection.menu,
-        { expectedEtag: options.expectedPublishedEtag },
+        {
+          expectedEtag: this.ifMatchEtag(
+            graph.published,
+            options.expectedPublishedEtag,
+          ),
+        },
       );
     } catch (error) {
       await Promise.allSettled(
@@ -972,7 +1025,12 @@ export class MenuDriveService {
       draftFile = await this.drive.updateJsonFile(
         parsedSetup.draftMenuFileId,
         updatedDraft,
-        { expectedEtag: options.expectedDraftEtag },
+        {
+          expectedEtag: this.ifMatchEtag(
+            graph.draft,
+            options.expectedDraftEtag,
+          ),
+        },
       );
     } catch {
       warnings.push({
@@ -982,12 +1040,24 @@ export class MenuDriveService {
       });
     }
 
+    // Settled tokens only: the caller sends these straight back as the next
+    // publish's preconditions.
+    const [settledPublished, settledManifest, settledDraft] = await Promise.all([
+      settledVersionToken(this.drive, publishedFile),
+      manifestFile
+        ? settledVersionToken(this.drive, manifestFile)
+        : Promise.resolve(undefined),
+      draftFile
+        ? settledVersionToken(this.drive, draftFile)
+        : Promise.resolve(undefined),
+    ]);
+
     return {
       menu: projection.menu,
-      publishedFile,
-      manifestFile,
+      publishedFile: settledPublished,
+      manifestFile: settledManifest,
       manifestSynchronized,
-      draftFile,
+      draftFile: settledDraft,
       draftSynchronized: Boolean(draftFile),
       warnings,
       pendingAssetCleanupFileIds: unresolvedCleanup,
@@ -1203,17 +1273,20 @@ export class MenuDriveService {
         message: `Reload the ${label} before publishing.`,
       });
     }
-    if (!file.etag) {
-      throw new DriveError("invalid_response", {
-        message: `Google Drive did not return a version identifier for the ${label}.`,
-      });
-    }
-    if (file.etag !== expectedEtag) {
-      throw new DriveError("conflict", {
-        status: 412,
-        message: `The ${label} changed since it was loaded.`,
-      });
-    }
+    this.assertExpectedVersion(file, expectedEtag, label);
+  }
+
+  /**
+   * Drive honors `If-Match` only for a real ETag, and omits ETags from metadata
+   * responses. Callers therefore usually hold a `version` token, so the header
+   * is sent only when their token is this file's current ETag; the version
+   * comparison in {@link assertExpectedVersion} already rejected stale writes.
+   */
+  private ifMatchEtag(
+    file: DriveFileMetadata,
+    expectedToken: string | undefined,
+  ): string | undefined {
+    return file.etag && file.etag === expectedToken ? file.etag : undefined;
   }
 
   /**
@@ -1504,7 +1577,8 @@ export class MenuDriveService {
         setup.settingsFileId,
         "settings",
       );
-      if (!metadata.etag) {
+      const settingsVersion = driveVersionToken(metadata);
+      if (!settingsVersion) {
         throw new DriveError("invalid_response", {
           message:
             "Google Drive did not return a settings version identifier.",
@@ -1539,7 +1613,7 @@ export class MenuDriveService {
             pendingManifestSync: state.pendingManifestSync,
             updatedAt: now.toISOString(),
           },
-          { expectedEtag: metadata.etag },
+          { expectedEtag: this.ifMatchEtag(metadata, settingsVersion) },
         );
         return;
       } catch (error) {

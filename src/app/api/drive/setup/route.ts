@@ -45,9 +45,15 @@ export async function POST(request: Request) {
         status: existing ? 200 : 201,
         headers: {
           "cache-control": "no-store",
-          "x-draft-etag": versions.draftFile.etag!,
-          "x-published-etag": versions.publishedFile.etag!,
-          "x-manifest-etag": versions.manifestFile.etag!,
+          ...(versions.draftFile.etag
+            ? { "x-draft-etag": versions.draftFile.etag }
+            : {}),
+          ...(versions.publishedFile.etag
+            ? { "x-published-etag": versions.publishedFile.etag }
+            : {}),
+          ...(versions.manifestFile.etag
+            ? { "x-manifest-etag": versions.manifestFile.etag }
+            : {}),
         },
       },
     );
