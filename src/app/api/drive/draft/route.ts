@@ -22,7 +22,12 @@ export async function GET(request: Request) {
     return Response.json(snapshot.draft, {
       headers: {
         "cache-control": "private, no-store",
-        ...(snapshot.file.etag ? { etag: snapshot.file.etag } : {}),
+        // The token also travels in a custom header: CDN layers (Vercel's
+        // included) may strip or rewrite a standard ETag when they compress
+        // the body, and losing it locks the editor out of saving.
+        ...(snapshot.file.etag
+          ? { etag: snapshot.file.etag, "x-draft-etag": snapshot.file.etag }
+          : {}),
         ...(versions.publishedFile.etag
           ? { "x-published-etag": versions.publishedFile.etag }
           : {}),

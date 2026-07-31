@@ -30,7 +30,10 @@ export async function POST(request: Request) {
     return Response.json(draft, {
       headers: {
         "cache-control": "no-store",
-        ...(draftFile.etag ? { etag: draftFile.etag } : {}),
+        // Custom header alongside ETag: CDN layers may strip the standard one.
+        ...(draftFile.etag
+          ? { etag: draftFile.etag, "x-draft-etag": draftFile.etag }
+          : {}),
         ...(versions.publishedFile.etag
           ? { "x-published-etag": versions.publishedFile.etag }
           : {}),

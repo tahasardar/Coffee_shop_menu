@@ -140,7 +140,10 @@ async function saveDraftRemotely(
         : body.error?.message || "Google Drive could not save the draft.",
     );
   }
-  const nextEtag = response.headers.get("etag") ?? body.etag;
+  const nextEtag =
+    response.headers.get("x-draft-etag") ??
+    response.headers.get("etag") ??
+    body.etag;
   if (!nextEtag) {
     throw new Error(
       "Google Drive saved the draft without returning a version identifier.",
@@ -339,12 +342,16 @@ export function AdminEditorProvider({
                 }`,
               );
             }
-            const loadedDraftEtag = draftResponse.headers.get("etag");
+            // x-draft-etag first: proxies (Vercel's CDN among them) can strip
+            // a standard ETag when compressing, but pass custom headers.
+            const loadedDraftEtag =
+              draftResponse.headers.get("x-draft-etag") ??
+              draftResponse.headers.get("etag");
             const loadedPublishedEtag =
               draftResponse.headers.get("x-published-etag");
             if (!loadedDraftEtag || !loadedPublishedEtag) {
               throw new Error(
-                `Drive omitted the version headers (etag: ${
+                `Drive omitted the version headers (x-draft-etag: ${
                   loadedDraftEtag ? "present" : "missing"
                 }, x-published-etag: ${
                   loadedPublishedEtag ? "present" : "missing"
@@ -390,7 +397,9 @@ export function AdminEditorProvider({
                       (await recovery.json()) as unknown,
                     )
                   : null;
-                const recoveredDraftEtag = recovery.headers.get("etag");
+                const recoveredDraftEtag =
+                  recovery.headers.get("x-draft-etag") ??
+                  recovery.headers.get("etag");
                 const recoveredPublishedEtag =
                   recovery.headers.get("x-published-etag");
 

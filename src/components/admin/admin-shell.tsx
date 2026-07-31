@@ -312,7 +312,9 @@ function DraftUnavailableBanner() {
           <p>{t("draftState", "unavailableBody")}</p>
           {draftUnavailableReason ? (
             // Deliberately untranslated: this is the raw error for diagnosis.
-            <code className="admin-draft-warning__reason">
+            // LTR regardless of interface language, or the punctuation of an
+            // English error lands on the wrong side.
+            <code className="admin-draft-warning__reason" dir="ltr">
               {draftUnavailableReason}
             </code>
           ) : null}
