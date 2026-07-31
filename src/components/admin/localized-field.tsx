@@ -11,6 +11,11 @@ export type LocalizedValue = Partial<Record<Locale, string>>;
  * translation.
  */
 export const CONTENT_LOCALES: Locale[] = ["kmr", "ar", "en"];
+/**
+ * The menu's default language: always offered as an input and always kept in
+ * the enabled set. It is *not* a required field — any single translation
+ * satisfies a localized field, and rendering falls back to whichever exists.
+ */
 export const REQUIRED_CONTENT_LOCALE: Locale = "kmr";
 
 /** Older drafts stored Kurdish under "ku". */
@@ -53,8 +58,16 @@ export function enabledContentLocales(
   return CONTENT_LOCALES.filter((code) => set.has(code));
 }
 
-export function missingRequiredTranslation(value: LocalizedValue): boolean {
-  return !value[REQUIRED_CONTENT_LOCALE]?.trim();
+/**
+ * True when a field has no text in any language.
+ *
+ * The rule is "at least one", not "this specific language": every language
+ * falls back to whichever translation exists, so one is enough to render, and
+ * insisting on a particular one blocks an owner who only has their menu in
+ * English from saving a price change.
+ */
+export function missingAllTranslations(value: LocalizedValue): boolean {
+  return !CONTENT_LOCALES.some((locale) => value[locale]?.trim());
 }
 
 /**
@@ -90,25 +103,27 @@ export function LocalizedField({
   return (
     <div className="admin-localized">
       <div className="admin-localized__heading">
-        <span className="admin-localized__label">{label}</span>
-        {hint ? <span className="admin-localized__hint">{hint}</span> : null}
+        {/* The requirement belongs to the group, not to one language: any
+            single translation satisfies it. */}
+        <span className="admin-localized__label">
+          {label}
+          {required ? (
+            <span className="admin-localized__required">*</span>
+          ) : null}
+        </span>
+        <span className="admin-localized__hint">
+          {hint ?? (required ? t("common", "anyLanguageHint") : "")}
+        </span>
       </div>
 
       {shown.map((code) => {
         const meta = localeList.find((entry) => entry.code === code);
-        const isRequired = required && code === REQUIRED_CONTENT_LOCALE;
         const inputId = `${label}-${code}`;
         return (
           <div className="admin-localized__row" key={code}>
+            {/* No per-language required/optional marker: they are peers now. */}
             <label className="admin-localized__lang" htmlFor={inputId}>
               {meta?.nativeName ?? code}
-              {isRequired ? (
-                <span className="admin-localized__required">*</span>
-              ) : (
-                <span className="admin-localized__optional">
-                  {t("common", "optional")}
-                </span>
-              )}
             </label>
             {multiline ? (
               <textarea

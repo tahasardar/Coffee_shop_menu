@@ -11,7 +11,10 @@ import {
   useState,
 } from "react";
 import type { MenuDraft, PublicMenu } from "@/lib/menu/types";
-import { mockDraftMenu } from "@/lib/menu/mock-data";
+import {
+  isPristineBundledSampleMenu,
+  mockDraftMenu,
+} from "@/lib/menu/mock-data";
 import { draftMenuSchema, publicMenuSchema } from "@/lib/menu/schemas";
 import { sanitizeForPublish } from "@/lib/menu/sanitize";
 import { migrateUntouchedLegacyDemoDraft } from "@/lib/menu/legacy-draft-migration";
@@ -48,6 +51,14 @@ type AdminEditorContextValue = {
   refreshDriveStatus: () => Promise<void>;
   setupDrive: () => Promise<DriveSetupResult>;
   hasUnpublishedChanges: boolean;
+  /**
+   * The saved menu could not be read, so the editor is showing the bundled
+   * sample. Nothing here is the owner's data and it must not be published.
+   */
+  draftUnavailable: boolean;
+  draftUnavailableReason: string;
+  /** The draft was rebuilt from the published menu during this session. */
+  draftRecovered: boolean;
   publishedRevision: number;
   lastPublishedAt: Date | null;
   publishedFileId: string | null;
@@ -179,6 +190,12 @@ export function AdminEditorProvider({
   const [lastPublishedAt, setLastPublishedAt] = useState<Date | null>(null);
   const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  /** True when Drive holds the real menu but it could not be read this session. */
+  const [draftUnavailable, setDraftUnavailable] = useState(false);
+  /** Why it could not be read, surfaced verbatim so the cause is diagnosable. */
+  const [draftUnavailableReason, setDraftUnavailableReason] = useState("");
+  /** True when this session rebuilt the draft from the published menu. */
+  const [draftRecovered, setDraftRecovered] = useState(false);
   const changeVersion = useRef(0);
   const storageMode = useRef<"local" | "drive">("local");
   const draftEtag = useRef<string | null>(null);
@@ -311,14 +328,27 @@ export function AdminEditorProvider({
               cache: "no-store",
             });
             if (!draftResponse.ok) {
-              throw new Error("The private Drive draft could not be loaded.");
+              // The server's own message is far more specific than anything
+              // this layer can infer, and it is what the owner needs to see.
+              const failure = (await draftResponse
+                .json()
+                .catch(() => ({}))) as { error?: { message?: string } };
+              throw new Error(
+                `Drive returned ${draftResponse.status}${
+                  failure.error?.message ? `: ${failure.error.message}` : ""
+                }`,
+              );
             }
             const loadedDraftEtag = draftResponse.headers.get("etag");
             const loadedPublishedEtag =
               draftResponse.headers.get("x-published-etag");
             if (!loadedDraftEtag || !loadedPublishedEtag) {
               throw new Error(
-                "Google Drive did not return menu version identifiers.",
+                `Drive omitted the version headers (etag: ${
+                  loadedDraftEtag ? "present" : "missing"
+                }, x-published-etag: ${
+                  loadedPublishedEtag ? "present" : "missing"
+                }).`,
               );
             }
             draftEtag.current = loadedDraftEtag;
@@ -327,7 +357,12 @@ export function AdminEditorProvider({
               (await draftResponse.json()) as unknown,
             );
             if (!result.success) {
-              throw new Error("The private Drive draft is invalid.");
+              const first = result.error.issues[0];
+              throw new Error(
+                `The saved draft did not match the menu schema${
+                  first ? ` (${first.path.join(".")}: ${first.message})` : ""
+                }.`,
+              );
             }
             let nextDraft = result.data;
             const migratedDraft =
@@ -336,6 +371,62 @@ export function AdminEditorProvider({
               nextDraft = migratedDraft;
               await saveDriveDraft(nextDraft);
             }
+
+            /*
+              A draft that is still the bundled sample while a real menu is
+              live means the draft was lost (an import that only reached the
+              browser, a failed restore). The published file is what the owner
+              actually shipped, so the server rebuilds the draft from it —
+              without this, the admin greets the owner with demo content and
+              no way to edit their real menu.
+            */
+            if (isPristineBundledSampleMenu(nextDraft)) {
+              try {
+                const recovery = await fetch("/api/drive/draft/recover", {
+                  method: "POST",
+                });
+                const recovered = recovery.ok
+                  ? draftMenuSchema.safeParse(
+                      (await recovery.json()) as unknown,
+                    )
+                  : null;
+                const recoveredDraftEtag = recovery.headers.get("etag");
+                const recoveredPublishedEtag =
+                  recovery.headers.get("x-published-etag");
+
+                if (
+                  recovered?.success &&
+                  recoveredDraftEtag &&
+                  recoveredPublishedEtag
+                ) {
+                  nextDraft = recovered.data;
+                  draftEtag.current = recoveredDraftEtag;
+                  publishedEtag.current = recoveredPublishedEtag;
+                  setDraftRecovered(true);
+                } else if (recovery.status !== 409) {
+                  /*
+                    409 is the benign answer — a fresh install whose published
+                    menu is also the sample, or another tab that already saved
+                    real work. Anything else means recovery may have rewritten
+                    the draft while this tab still holds the sample and a stale
+                    token, so the editor is marked unusable: publishing from
+                    here would push demo content over the live menu.
+                  */
+                  setDraftUnavailable(true);
+                  setDraftUnavailableReason(
+                    `Draft recovery failed (${recovery.status}).`,
+                  );
+                }
+              } catch (error) {
+                setDraftUnavailable(true);
+                setDraftUnavailableReason(
+                  `Draft recovery failed: ${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
+              }
+            }
+
             const pendingLocal = window.localStorage.getItem(DRAFT_STORAGE_KEY);
             if (previousMode !== "drive" && pendingLocal) {
               const localResult = draftMenuSchema.safeParse(
@@ -343,8 +434,13 @@ export function AdminEditorProvider({
               );
               if (
                 localResult.success &&
-                  new Date(localResult.data.updatedAt).getTime() >
-                  new Date(nextDraft.updatedAt).getTime()
+                new Date(localResult.data.updatedAt).getTime() >
+                  new Date(nextDraft.updatedAt).getTime() &&
+                // A leftover copy of the bundled sample must never replace a
+                // draft that has real content, no matter how fresh its
+                // timestamp is — that is how a stale tab erases a real menu.
+                (!isPristineBundledSampleMenu(localResult.data) ||
+                  isPristineBundledSampleMenu(nextDraft))
               ) {
                 await saveDriveDraft(localResult.data);
                 nextDraft = localResult.data;
@@ -355,6 +451,17 @@ export function AdminEditorProvider({
             window.localStorage.removeItem(DRAFT_STORAGE_KEY);
             applyDraft(nextDraft);
           } else {
+            // Drive answered but reports no workspace, so the editor falls back
+            // to browser storage. Said plainly, because it looks identical to a
+            // menu that lost its content.
+            if (previousMode === "drive") {
+              setDraftUnavailable(true);
+              setDraftUnavailableReason(
+                `Drive reported no configured workspace (connected: ${String(
+                  status.connected,
+                )}, configured: ${String(status.configured)}).`,
+              );
+            }
             hydrateLocalDraft();
           }
         } else if (
@@ -368,7 +475,7 @@ export function AdminEditorProvider({
           setDriveStatusState("disconnected");
           if (previousMode !== "drive") hydrateLocalDraft();
         }
-      } catch {
+      } catch (error) {
         setDriveStatusState("disconnected");
         if (previousMode !== "drive") {
           try {
@@ -376,6 +483,18 @@ export function AdminEditorProvider({
           } catch {
             setDraft(cloneDraft(mockDraftMenu));
           }
+        } else {
+          setDraftUnavailableReason(
+            error instanceof Error ? error.message : String(error),
+          );
+          /*
+            Nothing is applied on this path, so the editor keeps the bundled
+            sample menu it was seeded with. Left unflagged that reads as a real
+            menu that lost its content — and publishing it would overwrite the
+            live menu with demo data. The flag makes the state explicit and
+            blocks publishing until a real draft loads.
+          */
+          setDraftUnavailable(true);
         }
       } finally {
         setHydrated(true);
@@ -601,6 +720,16 @@ export function AdminEditorProvider({
   }, [buildPublicMenu]);
 
   const publishDraft = useCallback(async (): Promise<PublishResult> => {
+    // Refuses to push the bundled sample over a real live menu when the saved
+    // draft could not be read this session.
+    if (draftUnavailable) {
+      return {
+        ok: false,
+        issues: [],
+        message:
+          "Your saved menu could not be loaded, so this is sample content. Reload the page before publishing.",
+      };
+    }
     publishingRef.current = true;
     setPublishing(true);
     const versionAtPublish = changeVersion.current;
@@ -739,7 +868,7 @@ export function AdminEditorProvider({
       publishingRef.current = false;
       setPublishing(false);
     }
-  }, [buildPublicMenu, draft, publishedRevision, resyncDriveTokens]);
+  }, [buildPublicMenu, draft, draftUnavailable, publishedRevision, resyncDriveTokens]);
 
   const value = useMemo<AdminEditorContextValue>(
     () => ({
@@ -755,6 +884,9 @@ export function AdminEditorProvider({
       refreshDriveStatus,
       setupDrive,
       hasUnpublishedChanges,
+      draftUnavailable,
+      draftUnavailableReason,
+      draftRecovered,
       publishedRevision,
       lastPublishedAt,
       publishedFileId,
@@ -778,6 +910,9 @@ export function AdminEditorProvider({
       refreshDriveStatus,
       setupDrive,
       hasUnpublishedChanges,
+      draftUnavailable,
+      draftUnavailableReason,
+      draftRecovered,
       publishedRevision,
       lastPublishedAt,
       publishedFileId,

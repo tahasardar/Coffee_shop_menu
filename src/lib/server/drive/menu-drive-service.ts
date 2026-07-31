@@ -17,7 +17,10 @@ import {
   type DriveFileMetadata,
   type DrivePermission,
 } from "@/lib/drive/types";
-import { mockMenu } from "@/lib/menu/mock-data";
+import {
+  isPristineBundledSampleMenu,
+  mockMenu,
+} from "@/lib/menu/mock-data";
 import {
   createDraftFromPublic,
   getPublishedImageFileIds,
@@ -158,11 +161,17 @@ type PublicAssetRecord = {
   sha256: string;
 };
 
+type PublicAssetProjectionCache = MenuDriveSettings["publicAssetProjectionCache"];
+
 type PublicMenuProjection = {
   menu: PublicMenu;
   assets: PublicAssetRecord[];
   createdFileIds: string[];
   privateSourceFileIds: string[];
+  /** Sources whose public copy was uploaded during this projection. */
+  newlyCopiedSourceFileIds: string[];
+  /** Fresh memo for the next publish; contains only currently referenced sources. */
+  projectionCache: PublicAssetProjectionCache;
 };
 
 function isManaged(
@@ -524,6 +533,7 @@ export class MenuDriveService {
         },
         publishedAssetsFolderId: publicAssets.id,
       },
+      previousSettings?.publicAssetProjectionCache,
     );
 
     const legacyDirectPermissionIds =
@@ -629,6 +639,7 @@ export class MenuDriveService {
       pendingPublishedJsonSync: false,
       pendingTrashFileIds: unresolvedTrash,
       pendingManifestSync: false,
+      publicAssetProjectionCache: projection.projectionCache,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -817,7 +828,15 @@ export class MenuDriveService {
   async saveDraft(
     draftFileId: string,
     input: unknown,
-    options: { expectedEtag?: string; now?: Date } = {},
+    options: {
+      expectedEtag?: string;
+      now?: Date;
+      /**
+       * Permits writing the bundled sample over a real menu. Only a deliberate
+       * "reset to sample" action should set this.
+       */
+      allowSampleReset?: boolean;
+    } = {},
   ): Promise<DriveFileMetadata> {
     const current = await this.requireManagedFile(draftFileId, "draft");
     if (options.expectedEtag) {
@@ -832,12 +851,170 @@ export class MenuDriveService {
       ...(typeof input === "object" && input !== null ? input : {}),
       updatedAt: now.toISOString(),
     });
+
+    /*
+      A stale tab, a replayed autosave, or a recovery whose response was lost
+      can all send the bundled sample long after the real menu was saved.
+      Nothing except an explicit reset should be able to erase a real menu with
+      demo content, so that write is refused here rather than trusted.
+    */
+    if (!options.allowSampleReset && isPristineBundledSampleMenu(draft)) {
+      const stored = menuDraftSchema.safeParse(
+        await this.drive.downloadJson(draftFileId),
+      );
+      if (stored.success && !isPristineBundledSampleMenu(stored.data)) {
+        throw new DriveError("conflict", {
+          status: 409,
+          message:
+            "Refusing to replace the saved menu with the sample menu. Reload the page.",
+        });
+      }
+    }
     return settledVersionToken(
       this.drive,
       await this.drive.updateJsonFile(draftFileId, draft, {
         expectedEtag: this.ifMatchEtag(current, options.expectedEtag),
       }),
     );
+  }
+
+  /**
+   * Rebuilds the private draft from the live published menu and saves it.
+   *
+   * This is the recovery path for a draft that was lost or reverted to the
+   * bundled sample while the published menu still holds the owner's real
+   * content — the published file is treated as the source of truth because it
+   * is the one the owner actually shipped.
+   *
+   * Published menus reference the public asset copies, whose names are content
+   * hashes. The private originals are named after the entries they belong to by
+   * {@link safeImageName}, so each image is remapped by looking up that
+   * deterministic filename in the private folders. When no original is found
+   * the public copy's ID is kept: publishing accepts either, so the menu stays
+   * publishable and only the admin preview degrades to a placeholder.
+   */
+  async rebuildDraftFromPublished(
+    setup: MenuDriveSetup,
+    now = new Date(),
+  ): Promise<{ draft: DraftMenu; draftFile: DriveFileMetadata }> {
+    const published = publicMenuSchema.parse(
+      await this.drive.downloadJson(setup.publishedMenuFileId),
+    );
+    if (
+      published.items.length === 0 ||
+      isPristineBundledSampleMenu(published)
+    ) {
+      throw new DriveError("configuration", {
+        message:
+          "The published menu holds no recoverable content beyond the sample.",
+      });
+    }
+
+    /*
+      The caller decided to recover from what it read earlier; by now another
+      tab may have saved real work. Re-checking here — and carrying the token
+      read alongside it into the write below — means recovery can only ever
+      replace a draft that is still the untouched sample.
+    */
+    const currentDraftFile = await this.requireManagedFile(
+      setup.draftMenuFileId,
+      "draft",
+    );
+    const currentDraft = menuDraftSchema.parse(
+      await this.drive.downloadJson(setup.draftMenuFileId),
+    );
+    if (!isPristineBundledSampleMenu(currentDraft)) {
+      throw new DriveError("conflict", {
+        status: 409,
+        message:
+          "The saved draft is no longer the sample menu, so nothing was replaced.",
+      });
+    }
+
+    /*
+      One listing per folder instead of one lookup per entry: recovery of a
+      hundred-item menu costs two requests here rather than a hundred.
+    */
+    const privateNameIndex = new Map<ImageFolderKind, Map<string, string>>();
+    const indexPrivateFolder = async (kind: ImageFolderKind) => {
+      const index = new Map<string, string>();
+      try {
+        for (const child of await this.drive.listChildren(
+          setup.imageFolderIds[kind],
+        )) {
+          if (isManaged(child, "image") && IMAGE_MIME_TYPES.has(child.mimeType)) {
+            index.set(child.name, child.id);
+          }
+        }
+      } catch {
+        // Recovery must not fail over image lookups; unmatched entries keep
+        // their public copies, which still render and publish cleanly.
+      }
+      privateNameIndex.set(kind, index);
+    };
+    await Promise.all([
+      indexPrivateFolder("categories"),
+      indexPrivateFolder("items"),
+    ]);
+
+    const findPrivateImage = async (
+      kind: ImageFolderKind,
+      name: Readonly<Record<string, string>>,
+      publicFileId: string,
+    ): Promise<string> => {
+      const candidate =
+        name.en?.trim() || Object.values(name).find((value) => value.trim());
+      if (!candidate) return publicFileId;
+      return (
+        privateNameIndex
+          .get(kind)
+          ?.get(safeImageName(candidate, "image/webp")) ?? publicFileId
+      );
+    };
+
+    // One Drive query per image; chunked so a hundred-item recovery takes a
+    // few concurrent batches rather than a hundred sequential round-trips.
+    const remapChunked = async <
+      T extends { imageFileId?: string | null; name: Record<string, string> },
+    >(
+      entries: readonly T[],
+      kind: ImageFolderKind,
+    ): Promise<T[]> => {
+      const CHUNK = 5;
+      const result: T[] = [];
+      for (let index = 0; index < entries.length; index += CHUNK) {
+        result.push(
+          ...(await Promise.all(
+            entries.slice(index, index + CHUNK).map(async (entry) => ({
+              ...entry,
+              imageFileId: entry.imageFileId
+                ? await findPrivateImage(kind, entry.name, entry.imageFileId)
+                : entry.imageFileId,
+            })),
+          )),
+        );
+      }
+      return result;
+    };
+
+    const base = createDraftFromPublic(published, now);
+    const categories = await remapChunked(base.categories, "categories");
+    const items = await remapChunked(base.items, "items");
+
+    const draft = menuDraftSchema.parse({
+      ...base,
+      categories,
+      items,
+      revision: published.revision,
+      publishedAt: published.publishedAt,
+    });
+    const draftFile = await this.saveDraft(setup.draftMenuFileId, draft, {
+      now,
+      // Fails rather than clobbers if anything wrote while the images above
+      // were being remapped.
+      expectedEtag: driveVersionToken(currentDraftFile),
+    });
+    return { draft, draftFile };
   }
 
   async publishDraft(
@@ -909,10 +1086,14 @@ export class MenuDriveService {
 
     // Copy every referenced image into the public folder before the commit, so
     // a failure here leaves the live menu untouched.
-    const projection = await this.projectPublicMenuAssets(published, {
-      imageFolderIds: parsedSetup.imageFolderIds,
-      publishedAssetsFolderId: parsedSetup.publishedAssetsFolderId,
-    });
+    const projection = await this.projectPublicMenuAssets(
+      published,
+      {
+        imageFolderIds: parsedSetup.imageFolderIds,
+        publishedAssetsFolderId: parsedSetup.publishedAssetsFolderId,
+      },
+      parsedSetup.publicAssetProjectionCache,
+    );
     const menuBytes = jsonBytes(projection.menu);
 
     let publishedFile: DriveFileMetadata;
@@ -985,9 +1166,15 @@ export class MenuDriveService {
       });
     }
 
+    /*
+      Only sources whose public copy was uploaded this round join the
+      permission sweep. Unchanged images were already swept the publish that
+      copied them, and re-walking a hundred untouched files added hundreds of
+      sequential Drive calls to every publish.
+    */
     const cleanupQueue = new Set([
       ...parsedSetup.pendingAssetCleanupFileIds,
-      ...projection.privateSourceFileIds,
+      ...projection.newlyCopiedSourceFileIds,
     ]);
     const unresolvedCleanup = await this.makeAssetsPrivate(
       cleanupQueue,
@@ -1009,6 +1196,7 @@ export class MenuDriveService {
           unresolvedFileIds: unresolvedCleanup,
           pendingTrashFileIds: unresolvedTrash,
           pendingManifestSync: !manifestSynchronized,
+          projectionCache: projection.projectionCache,
         },
         now,
       );
@@ -1451,6 +1639,7 @@ export class MenuDriveService {
   private async projectPublicMenuAssets(
     menu: PublicMenu,
     context: AssetFolderContext,
+    previousCache: PublicAssetProjectionCache = {},
   ): Promise<PublicMenuProjection> {
     const parsedMenu = publicMenuSchema.parse(menu);
     const referencedFileIds = [...getPublishedImageFileIds(parsedMenu)];
@@ -1461,82 +1650,216 @@ export class MenuDriveService {
     }
 
     const privateFolderIds = new Set(Object.values(context.imageFolderIds));
-    const assetsByPublicId = new Map<string, PublicAssetRecord>();
-    const replacements = new Map<string, string>();
-    const privateSourceFileIds = new Set<string>();
     const createdFileIds: string[] = [];
-    let totalBytes = 0;
 
-    try {
-      for (const fileId of referencedFileIds) {
-        const file = await this.requireManagedFile(fileId);
-        const isPublicCopy =
-          file.appProperties.role === "public-asset" &&
-          file.parents.includes(context.publishedAssetsFolderId);
-        const isPrivateOriginal =
-          file.appProperties.role === "image" &&
-          file.parents.some((parentId) => privateFolderIds.has(parentId));
-
-        if (!isPublicCopy && !isPrivateOriginal) {
-          throw new DriveError("forbidden", {
-            message:
-              "The published menu references an image outside this menu's managed folders.",
-          });
+    /*
+      One listing per managed folder replaces a metadata read per referenced
+      image: with the md5 memo this makes republishing an unchanged menu cost a
+      handful of requests regardless of how many photos it has. The listings
+      are also the authority on which public copies exist, so no per-copy
+      lookups are needed either.
+    */
+    const folderIds = [
+      ...new Set([
+        ...Object.values(context.imageFolderIds),
+        context.publishedAssetsFolderId,
+      ]),
+    ];
+    const listings =
+      referencedFileIds.length === 0
+        ? []
+        : await Promise.all(
+            folderIds.map(
+              async (folderId) =>
+                [folderId, await this.drive.listChildren(folderId)] as const,
+            ),
+          );
+    const metaById = new Map<string, DriveFileMetadata>();
+    const copiesByName = new Map<string, DriveFileMetadata>();
+    for (const [folderId, children] of listings) {
+      for (const child of children) {
+        metaById.set(child.id, child);
+        if (
+          folderId === context.publishedAssetsFolderId &&
+          isManaged(child, "public-asset")
+        ) {
+          copiesByName.set(child.name, child);
         }
+      }
+    }
 
-        const download = await this.drive.downloadFile(fileId);
-        const mimeType = detectImageMimeType(download.bytes);
-        if (!mimeType || !IMAGE_MIME_TYPES.has(file.mimeType)) {
-          throw new DriveError("unsupported_media", {
-            message: "A referenced menu image is not a supported image.",
-          });
-        }
-
-        const digest = sha256(download.bytes);
-        const size = download.bytes.byteLength;
-
-        let publicFile: DriveFileMetadata;
-        if (isPublicCopy) {
-          publicFile = file;
-        } else {
-          privateSourceFileIds.add(fileId);
-          const name = `${digest}${extensionForMimeType(mimeType)}`;
-          const existing = await this.drive.findChild({
-            parentId: context.publishedAssetsFolderId,
+    /*
+      Identical bytes may be referenced by several sources; resolving the
+      public copy through a per-name memo means concurrent projections of the
+      same content share one resolution and can never upload the same copy
+      twice.
+    */
+    const copyByName = new Map<
+      string,
+      Promise<{ file: DriveFileMetadata; created: boolean }>
+    >();
+    const resolvePublicCopy = (
+      name: string,
+      mimeType: PublicAssetRecord["mimeType"],
+      getBytes: () => Promise<Uint8Array>,
+    ) => {
+      let pending = copyByName.get(name);
+      if (!pending) {
+        pending = (async () => {
+          const listed = copiesByName.get(name);
+          if (listed) {
+            return { file: listed, created: false };
+          }
+          const uploaded = await this.drive.uploadFile({
             name,
+            parentId: context.publishedAssetsFolderId,
             mimeType,
+            bytes: await getBytes(),
             appProperties: roleProperties("public-asset"),
           });
-          if (existing && isManaged(existing, "public-asset")) {
-            publicFile = existing;
-          } else {
-            publicFile = await this.drive.uploadFile({
-              name,
-              parentId: context.publishedAssetsFolderId,
-              mimeType,
-              bytes: download.bytes,
-              appProperties: roleProperties("public-asset"),
-            });
-            createdFileIds.push(publicFile.id);
-          }
-        }
+          createdFileIds.push(uploaded.id);
+          return { file: uploaded, created: true };
+        })();
+        copyByName.set(name, pending);
+      }
+      return pending;
+    };
 
-        replacements.set(fileId, publicFile.id);
-        if (!assetsByPublicId.has(publicFile.id)) {
-          totalBytes += size;
-          if (totalBytes > MAX_PUBLIC_ASSET_TOTAL_BYTES) {
-            throw new DriveError("quota_exceeded", {
-              message: "The published menu images exceed the size budget.",
-            });
-          }
-          assetsByPublicId.set(publicFile.id, {
-            file: publicFile,
-            path: `assets/${publicFile.name}`,
-            mimeType,
-            size,
-            sha256: digest,
-          });
-        }
+    type ProjectedRef = {
+      sourceId: string;
+      sourceMd5?: string;
+      publicFile: DriveFileMetadata;
+      mimeType: PublicAssetRecord["mimeType"];
+      size: number;
+      digest: string;
+      isPrivateOriginal: boolean;
+      created: boolean;
+    };
+
+    const projectOne = async (fileId: string): Promise<ProjectedRef> => {
+      // The listings cover every folder a legal reference can live in, so a
+      // hit needs no further metadata request; the per-file fallback keeps the
+      // precise not-found/forbidden behaviour for anything else.
+      const listed = metaById.get(fileId);
+      if (listed && !isManaged(listed)) {
+        throw new DriveError("forbidden", {
+          message: "The selected file is not managed by this application.",
+        });
+      }
+      const file = listed ?? (await this.requireManagedFile(fileId));
+      const isPublicCopy =
+        file.appProperties.role === "public-asset" &&
+        file.parents.includes(context.publishedAssetsFolderId);
+      const isPrivateOriginal =
+        file.appProperties.role === "image" &&
+        file.parents.some((parentId) => privateFolderIds.has(parentId));
+
+      if (!isPublicCopy && !isPrivateOriginal) {
+        throw new DriveError("forbidden", {
+          message:
+            "The published menu references an image outside this menu's managed folders.",
+        });
+      }
+      if (!IMAGE_MIME_TYPES.has(file.mimeType)) {
+        throw new DriveError("unsupported_media", {
+          message: "A referenced menu image is not a supported image.",
+        });
+      }
+
+      /*
+        Fast path: Drive reports the source's md5Checksum in metadata, so when
+        it matches the memo from the previous publish the bytes are provably
+        unchanged and need not be downloaded to know their sha256, size, or
+        public copy. This is what makes republishing a text edit take seconds
+        instead of re-transferring every photo on the menu.
+      */
+      const cached = previousCache[fileId];
+      const cacheHit =
+        cached !== undefined &&
+        file.md5Checksum !== undefined &&
+        cached.md5 === file.md5Checksum;
+
+      if (cacheHit && isPublicCopy) {
+        return {
+          sourceId: fileId,
+          sourceMd5: file.md5Checksum,
+          publicFile: file,
+          mimeType: cached.mimeType,
+          size: cached.size,
+          digest: cached.sha256,
+          isPrivateOriginal: false,
+          created: false,
+        };
+      }
+      if (cacheHit && isPrivateOriginal) {
+        const name = `${cached.sha256}${extensionForMimeType(cached.mimeType)}`;
+        const copy = await resolvePublicCopy(name, cached.mimeType, async () => {
+          // The copy vanished; only then are the bytes actually needed.
+          const download = await this.drive.downloadFile(fileId);
+          return download.bytes;
+        });
+        return {
+          sourceId: fileId,
+          sourceMd5: file.md5Checksum,
+          publicFile: copy.file,
+          mimeType: cached.mimeType,
+          size: cached.size,
+          digest: cached.sha256,
+          isPrivateOriginal: true,
+          created: copy.created,
+        };
+      }
+
+      const download = await this.drive.downloadFile(fileId);
+      const mimeType = detectImageMimeType(download.bytes);
+      if (!mimeType) {
+        throw new DriveError("unsupported_media", {
+          message: "A referenced menu image is not a supported image.",
+        });
+      }
+      const digest = sha256(download.bytes);
+      const size = download.bytes.byteLength;
+
+      if (isPublicCopy) {
+        return {
+          sourceId: fileId,
+          sourceMd5: file.md5Checksum,
+          publicFile: file,
+          mimeType,
+          size,
+          digest,
+          isPrivateOriginal: false,
+          created: false,
+        };
+      }
+
+      const name = `${digest}${extensionForMimeType(mimeType)}`;
+      const copy = await resolvePublicCopy(name, mimeType, async () =>
+        download.bytes,
+      );
+      return {
+        sourceId: fileId,
+        sourceMd5: file.md5Checksum,
+        publicFile: copy.file,
+        mimeType,
+        size,
+        digest,
+        isPrivateOriginal: true,
+        created: copy.created,
+      };
+    };
+
+    const projected: ProjectedRef[] = [];
+    try {
+      // Bounded parallelism: enough to hide round-trip latency, small enough
+      // to stay under Drive's per-user rate limits with the adapter's retries.
+      const CHUNK = 6;
+      for (let index = 0; index < referencedFileIds.length; index += CHUNK) {
+        projected.push(
+          ...(await Promise.all(
+            referencedFileIds.slice(index, index + CHUNK).map(projectOne),
+          )),
+        );
       }
     } catch (error) {
       await Promise.allSettled(
@@ -1545,11 +1868,53 @@ export class MenuDriveService {
       throw error;
     }
 
+    const assetsByPublicId = new Map<string, PublicAssetRecord>();
+    const replacements = new Map<string, string>();
+    const privateSourceFileIds = new Set<string>();
+    const newlyCopiedSourceFileIds = new Set<string>();
+    const projectionCache: PublicAssetProjectionCache = {};
+    let totalBytes = 0;
+
+    for (const ref of projected) {
+      replacements.set(ref.sourceId, ref.publicFile.id);
+      if (ref.isPrivateOriginal) privateSourceFileIds.add(ref.sourceId);
+      if (ref.created) newlyCopiedSourceFileIds.add(ref.sourceId);
+      if (ref.sourceMd5) {
+        projectionCache[ref.sourceId] = {
+          md5: ref.sourceMd5,
+          publicFileId: ref.publicFile.id,
+          sha256: ref.digest,
+          size: ref.size,
+          mimeType: ref.mimeType,
+        };
+      }
+      if (!assetsByPublicId.has(ref.publicFile.id)) {
+        totalBytes += ref.size;
+        if (totalBytes > MAX_PUBLIC_ASSET_TOTAL_BYTES) {
+          await Promise.allSettled(
+            createdFileIds.map((createdId) => this.drive.trashFile(createdId)),
+          );
+          throw new DriveError("quota_exceeded", {
+            message: "The published menu images exceed the size budget.",
+          });
+        }
+        assetsByPublicId.set(ref.publicFile.id, {
+          file: ref.publicFile,
+          path: `assets/${ref.publicFile.name}`,
+          mimeType: ref.mimeType,
+          size: ref.size,
+          sha256: ref.digest,
+        });
+      }
+    }
+
     return {
       menu: remapPublicMenuAssets(parsedMenu, replacements),
       assets: [...assetsByPublicId.values()],
       createdFileIds,
       privateSourceFileIds: [...privateSourceFileIds],
+      newlyCopiedSourceFileIds: [...newlyCopiedSourceFileIds],
+      projectionCache,
     };
   }
 
@@ -1560,6 +1925,7 @@ export class MenuDriveService {
       unresolvedFileIds: Iterable<string>;
       pendingTrashFileIds: Iterable<string>;
       pendingManifestSync: boolean;
+      projectionCache?: PublicAssetProjectionCache;
     },
     now: Date,
   ): Promise<void> {
@@ -1591,6 +1957,8 @@ export class MenuDriveService {
       for (const fileId of reconciled) next.delete(fileId);
       for (const fileId of unresolved) next.add(fileId);
       const pendingAssetCleanupFileIds = [...next].sort();
+      const nextProjectionCache =
+        state.projectionCache ?? current.publicAssetProjectionCache;
       const unchanged =
         sameIds(
           pendingAssetCleanupFileIds,
@@ -1600,7 +1968,9 @@ export class MenuDriveService {
           pendingTrashFileIds,
           [...current.pendingTrashFileIds].sort(),
         ) &&
-        state.pendingManifestSync === current.pendingManifestSync;
+        state.pendingManifestSync === current.pendingManifestSync &&
+        JSON.stringify(nextProjectionCache) ===
+          JSON.stringify(current.publicAssetProjectionCache);
       if (unchanged) return;
 
       try {
@@ -1611,6 +1981,7 @@ export class MenuDriveService {
             pendingAssetCleanupFileIds,
             pendingTrashFileIds,
             pendingManifestSync: state.pendingManifestSync,
+            publicAssetProjectionCache: nextProjectionCache,
             updatedAt: now.toISOString(),
           },
           { expectedEtag: this.ifMatchEtag(metadata, settingsVersion) },

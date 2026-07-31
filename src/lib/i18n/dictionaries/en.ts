@@ -5,6 +5,8 @@
  */
 const en = {
   common: {
+    anyLanguageHint: "At least one language",
+    anyLanguageRequired: "Enter this in at least one language.",
     save: "Save",
     cancel: "Cancel",
     delete: "Delete",
@@ -314,7 +316,6 @@ const en = {
     deleteItems: "Delete the items too",
     deleteItemsDesc: "This removes all linked items from the draft.",
     chooseCategory: "Choose a category…",
-    badiniRequired: "A Kurdish (Badini) name is required — other languages fall back to it.",
   },
   publish: {
     successEyebrow: "Published",
@@ -390,6 +391,33 @@ const en = {
     destItems: "Fix menu item details",
     destMenu: "Review menu data",
     clipboardBlocked: "Clipboard access was blocked. Select and copy the folder link.",
+  },
+  draftState: {
+    unavailableTitle: "This is sample content, not your menu",
+    unavailableBody:
+      "Your saved menu could not be loaded from Google Drive this session. Nothing shown here is your data, editing it will not change your menu, and publishing is blocked. Reload the page to try again.",
+    recoveredTitle: "Your menu was restored",
+    recoveredBody:
+      "The saved draft had reverted to sample content, so it was rebuilt from your live published menu. Review it and publish when you are ready.",
+  },
+  posImport: {
+    title: "Import from a POS export",
+    description:
+      "Load a categories and products JSON export. Only names, prices, categories and photos are read; stock, barcodes and supplier fields are ignored.",
+    categoriesFile: "Categories JSON",
+    productsFile: "Products JSON",
+    summary: "{categories} categories · {items} items · {photos} photos",
+    replace: "Replace menu",
+    append: "Add to menu",
+    working: "Importing…",
+    uploading: "Uploading photos {done}/{total}",
+    done: "Imported {items} items. Review them, then publish.",
+    failed: "Import failed",
+    photoFailures: "{count} photos could not be uploaded and were left empty.",
+    reviewWarnings: "{count} records need attention",
+    blockedTitle: "Import unavailable",
+    blockedBody:
+      "Your saved menu could not be loaded, so the editor is showing sample content. Importing now could overwrite your real menu. Reload the page first.",
   },
   settings: {
     eyebrow: "Workspace settings",

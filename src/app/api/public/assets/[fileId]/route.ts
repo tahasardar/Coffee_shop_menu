@@ -114,10 +114,22 @@ export async function GET(request: Request, context: AssetRouteContext) {
     return placeholderResponse(404);
   }
 
+  /*
+    One image request per published photo, so a full page view of a real menu
+    costs as many requests as it has items and categories. The previous default
+    of 120 sat below the cost of a single view of a hundred-item menu, which
+    turned the limiter into an outage: the first images loaded and the rest were
+    served the placeholder. The floor now allows several full views per minute,
+    which still stops the endpoint being farmed as a general Drive proxy.
+
+    Behind a proxy the bucket is per client IP. Without a forwarding header —
+    local development — every caller shares the "anonymous" key and therefore
+    one bucket, which is the other half of why this tripped so easily.
+  */
   const configuredLimit = Number(process.env.PUBLIC_ASSET_RATE_LIMIT);
   const requestLimit = Number.isFinite(configuredLimit)
     ? Math.max(20, Math.floor(configuredLimit))
-    : 120;
+    : 1_000;
   const rateLimit = checkMemoryRateLimit(
     `public-asset:${getClientKey(request)}`,
     {

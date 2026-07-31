@@ -40,6 +40,22 @@ function cloneMetadata(metadata: DriveFileMetadata): DriveFileMetadata {
   };
 }
 
+/**
+ * Stands in for Drive's md5Checksum. Consumers only compare the string for
+ * equality, so a fast dependency-free FNV-1a fingerprint (run forwards and
+ * backwards) is sufficient and keeps the mock importable outside Node.
+ */
+function contentFingerprint(bytes: Uint8Array): string {
+  let forward = 0x811c9dc5;
+  let backward = 0x811c9dc5;
+  for (let index = 0; index < bytes.length; index += 1) {
+    forward = Math.imul(forward ^ bytes[index], 0x01000193) >>> 0;
+    backward =
+      Math.imul(backward ^ bytes[bytes.length - 1 - index], 0x01000193) >>> 0;
+  }
+  return `mockmd5-${bytes.length}-${forward.toString(16)}-${backward.toString(16)}`;
+}
+
 export class MockDriveAdapter implements DriveAdapter {
   private readonly files = new Map<string, MockFile>();
   private sequence = 0;
@@ -105,6 +121,7 @@ export class MockDriveAdapter implements DriveAdapter {
       createdTime: now,
       modifiedTime: now,
       size: bytes.byteLength,
+      md5Checksum: contentFingerprint(bytes),
       etag: `"mock-${id}-1"`,
     };
     this.files.set(id, {
@@ -138,6 +155,21 @@ export class MockDriveAdapter implements DriveAdapter {
       }
     }
     return null;
+  }
+
+
+  async listChildren(parentId: string): Promise<DriveFileMetadata[]> {
+    assertDriveFileId(parentId, "Drive parent ID");
+    const children: DriveFileMetadata[] = [];
+    for (const file of this.files.values()) {
+      if (
+        file.metadata.trashed !== true &&
+        file.metadata.parents.includes(parentId)
+      ) {
+        children.push(cloneMetadata(file.metadata));
+      }
+    }
+    return children;
   }
 
   async getFile(fileId: string): Promise<DriveFileMetadata> {
@@ -205,6 +237,7 @@ export class MockDriveAdapter implements DriveAdapter {
       ...file.metadata,
       modifiedTime: new Date().toISOString(),
       size: file.bytes.byteLength,
+      md5Checksum: contentFingerprint(file.bytes),
       etag: `"mock-${fileId}-${file.version}"`,
       version: String(file.version),
     };
@@ -231,6 +264,7 @@ export class MockDriveAdapter implements DriveAdapter {
       mimeType,
       modifiedTime: new Date().toISOString(),
       size: file.bytes.byteLength,
+      md5Checksum: contentFingerprint(file.bytes),
       etag: `"mock-${fileId}-${file.version}"`,
       version: String(file.version),
     };

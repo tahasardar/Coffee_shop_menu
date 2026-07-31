@@ -41,6 +41,15 @@ import { useAdminEditor } from "@/components/admin/editor-context";
 import { useLocale } from "@/lib/i18n/context";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import {
+  compactLocalizedValue,
+  enabledContentLocales,
+  LocalizedField,
+  localizedValueFrom,
+  missingAllTranslations,
+  type LocalizedValue,
+} from "@/components/admin/localized-field";
+import { PosImportPanel } from "@/components/admin/pos-import-panel";
+import {
   Badge,
   Button,
   Callout,
@@ -63,10 +72,7 @@ const priceString = z
   );
 
 const itemFormSchema = z.object({
-  name: z.string().trim().min(1, "Item name is required.").max(140),
   categoryId: z.string().uuid("Choose a category."),
-  shortDescription: z.string().trim().max(500),
-  fullDescription: z.string().trim().max(2_000),
   price: priceString,
   compareAtPrice: z
     .string()
@@ -386,6 +392,18 @@ export default function ItemsPage() {
       new URLSearchParams(window.location.search).get("new") === "1",
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  /*
+    Name and descriptions live outside react-hook-form as full localized
+    records, one input per language — matching the categories form. Binding a
+    single input to the interface language made an item with only an English
+    name open as an empty field.
+  */
+  const [itemName, setItemName] = useState<LocalizedValue>({});
+  const [itemShortDescription, setItemShortDescription] =
+    useState<LocalizedValue>({});
+  const [itemFullDescription, setItemFullDescription] =
+    useState<LocalizedValue>({});
+  const [nameError, setNameError] = useState<string | undefined>();
   const [deleteTarget, setDeleteTarget] = useState<DraftItem | null>(null);
   const [image, setImage] = useState<{
     fileId?: string | null;
@@ -439,10 +457,7 @@ export default function ItemsPage() {
   } = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
     defaultValues: {
-      name: "",
       categoryId: categories[0]?.id ?? "",
-      shortDescription: "",
-      fullDescription: "",
       price: "",
       compareAtPrice: "",
       tags: "",
@@ -458,12 +473,13 @@ export default function ItemsPage() {
   const editing = draft.items.find((item) => item.id === editingId);
 
   function openNewItem() {
+    setItemName({});
+    setItemShortDescription({});
+    setItemFullDescription({});
+    setNameError(undefined);
     reset({
-      name: "",
       categoryId:
         categoryFilter !== "all" ? categoryFilter : categories[0]?.id ?? "",
-      shortDescription: "",
-      fullDescription: "",
       price: "",
       compareAtPrice: "",
       tags: "",
@@ -482,11 +498,14 @@ export default function ItemsPage() {
   }
 
   function openItemEditor(item: DraftItem) {
+    // Every language's text is loaded, so an item imported with only an
+    // English name no longer opens as a mysteriously empty form.
+    setItemName(localizedValueFrom(item.name));
+    setItemShortDescription(localizedValueFrom(item.shortDescription));
+    setItemFullDescription(localizedValueFrom(item.fullDescription));
+    setNameError(undefined);
     reset({
-      name: item.name[locale] ?? "",
       categoryId: item.categoryId,
-      shortDescription: item.shortDescription[locale] ?? "",
-      fullDescription: item.fullDescription[locale] ?? "",
       price: fromMinorUnits(item.price, decimalDigits),
       compareAtPrice:
         item.compareAtPrice == null
@@ -520,6 +539,13 @@ export default function ItemsPage() {
   }
 
   const saveItem = handleSubmit((values) => {
+    // Badini is what every other language falls back to, so an item without it
+    // would render blank for anyone whose language is missing.
+    if (missingAllTranslations(itemName)) {
+      setNameError(t("common", "anyLanguageRequired"));
+      return;
+    }
+    setNameError(undefined);
     const price = toMinorUnits(values.price, decimalDigits);
     const compareAtPrice = values.compareAtPrice
       ? toMinorUnits(values.compareAtPrice, decimalDigits)
@@ -532,18 +558,9 @@ export default function ItemsPage() {
       const existing = current.items.find((item) => item.id === editingId);
       const base = {
         categoryId: values.categoryId,
-        name: {
-          ...(existing?.name ?? {}),
-          [locale]: values.name,
-        },
-        shortDescription: {
-          ...(existing?.shortDescription ?? {}),
-          [locale]: values.shortDescription,
-        },
-        fullDescription: {
-          ...(existing?.fullDescription ?? {}),
-          [locale]: values.fullDescription,
-        },
+        name: compactLocalizedValue(itemName),
+        shortDescription: compactLocalizedValue(itemShortDescription),
+        fullDescription: compactLocalizedValue(itemFullDescription),
         price,
         compareAtPrice,
         imageFileId: image.fileId ?? null,
@@ -685,6 +702,12 @@ export default function ItemsPage() {
           {t("items", "needCategoryBody")}
         </Callout>
       ) : null}
+
+      {/* Bulk import lives with the items it creates rather than in settings,
+          which is where someone looks for it. */}
+      <div style={{ marginTop: 14 }}>
+        <PosImportPanel />
+      </div>
 
       <div className="admin-toolbar" style={{ marginTop: categories.length ? 0 : 14 }}>
         <div className="admin-toolbar__filters">
@@ -870,20 +893,15 @@ export default function ItemsPage() {
         }
       >
         <form onSubmit={saveItem} className="admin-section-stack" noValidate>
+          <LocalizedField
+            label={t("items", "name")}
+            placeholder={t("items", "namePlaceholder")}
+            locales={enabledContentLocales(draft.business.languages)}
+            value={itemName}
+            onChange={setItemName}
+            error={nameError}
+          />
           <div className="admin-form-grid">
-            <Field
-              label={t("items", "name")}
-              error={errors.name?.message}
-              className="admin-field--full"
-            >
-              <input
-                className="admin-input"
-                placeholder={t("items", "namePlaceholder")}
-                autoFocus
-                aria-invalid={Boolean(errors.name)}
-                {...register("name")}
-              />
-            </Field>
             <Field label={t("items", "category")} error={errors.categoryId?.message}>
               <select
                 className="admin-select"
@@ -932,32 +950,28 @@ export default function ItemsPage() {
                 {...register("compareAtPrice")}
               />
             </Field>
-            <div />
-            <Field
-              label={t("items", "shortDescription")}
-              hint={t("items", "shortDescriptionHint")}
-              error={errors.shortDescription?.message}
-              className="admin-field--full"
-            >
-              <textarea
-                className="admin-textarea"
-                placeholder={t("items", "shortDescriptionPlaceholder")}
-                {...register("shortDescription")}
-              />
-            </Field>
-            <Field
-              label={t("items", "fullDescription")}
-              hint={t("items", "fullDescriptionHint")}
-              error={errors.fullDescription?.message}
-              className="admin-field--full"
-            >
-              <textarea
-                className="admin-textarea"
-                placeholder={t("items", "fullDescriptionPlaceholder")}
-                {...register("fullDescription")}
-              />
-            </Field>
           </div>
+
+          <LocalizedField
+            label={t("items", "shortDescription")}
+            hint={t("items", "shortDescriptionHint")}
+            placeholder={t("items", "shortDescriptionPlaceholder")}
+            locales={enabledContentLocales(draft.business.languages)}
+            value={itemShortDescription}
+            onChange={setItemShortDescription}
+            required={false}
+            multiline
+          />
+          <LocalizedField
+            label={t("items", "fullDescription")}
+            hint={t("items", "fullDescriptionHint")}
+            placeholder={t("items", "fullDescriptionPlaceholder")}
+            locales={enabledContentLocales(draft.business.languages)}
+            value={itemFullDescription}
+            onChange={setItemFullDescription}
+            required={false}
+            multiline
+          />
 
           <hr className="admin-divider" />
 

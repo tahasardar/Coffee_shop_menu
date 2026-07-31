@@ -2710,6 +2710,103 @@
   white-space: nowrap;
 }
 
+.admin-draft-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-block-end: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(176, 58, 46, 0.32);
+  border-radius: 13px;
+  background: rgba(214, 96, 77, 0.09);
+  color: #8c2f22;
+}
+
+.admin-draft-warning strong {
+  display: block;
+  font-size: 13px;
+}
+
+.admin-draft-warning p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-draft-warning--recovered {
+  border-color: rgba(52, 72, 58, 0.3);
+  background: rgba(74, 112, 87, 0.09);
+  color: #2f4a38;
+}
+
+.admin-draft-warning__reason {
+  display: block;
+  margin-block-start: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(140, 47, 34, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.admin-import-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-block-start: 14px;
+}
+
+.admin-import-files label {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+
+.admin-import-files input[type="file"] {
+  padding: 9px 11px;
+  border: 1px dashed rgba(61, 45, 32, 0.28);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+}
+
+.admin-import-summary {
+  display: grid;
+  gap: 11px;
+  margin-block-start: 15px;
+  padding: 14px;
+  border: 1px solid rgba(61, 45, 32, 0.12);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+}
+
+.admin-import-summary summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.admin-import-summary ul {
+  margin: 9px 0 0;
+  padding-inline-start: 18px;
+  color: #6b6058;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.admin-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
 .admin-security-list {
   display: grid;
   gap: 10px;

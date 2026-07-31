@@ -383,6 +383,42 @@ export class GoogleDriveRestAdapter implements DriveAdapter {
     );
   }
 
+  async listChildren(parentId: string): Promise<DriveFileMetadata[]> {
+    assertDriveFileId(parentId, "Drive parent ID");
+    const children: DriveFileMetadata[] = [];
+    let pageToken: string | undefined;
+
+    do {
+      const url = new URL(`${DRIVE_API}/files`);
+      url.searchParams.set(
+        "q",
+        `'${queryLiteral(parentId)}' in parents and trashed = false`,
+      );
+      url.searchParams.set("spaces", "drive");
+      url.searchParams.set("pageSize", "1000");
+      url.searchParams.set(
+        "fields",
+        `nextPageToken, files(${FILE_FIELDS})`,
+      );
+      if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+      const response = await this.request(url);
+      const payload = await this.json<{
+        files?: DriveFilePayload[];
+        nextPageToken?: unknown;
+      }>(response);
+      for (const file of payload.files ?? []) {
+        children.push(metadataFromPayload(file, null));
+      }
+      pageToken =
+        typeof payload.nextPageToken === "string"
+          ? payload.nextPageToken
+          : undefined;
+    } while (pageToken);
+
+    return children;
+  }
+
   async downloadFile(fileId: string): Promise<DriveDownload> {
     assertDriveFileId(fileId);
     const url = new URL(`${DRIVE_API}/files/${encodeURIComponent(fileId)}`);

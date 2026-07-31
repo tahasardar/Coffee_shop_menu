@@ -2,6 +2,8 @@ import type { Dictionary } from "./en";
 
 const ar: Dictionary = {
   common: {
+    anyLanguageHint: "لغة واحدة على الأقل",
+    anyLanguageRequired: "أدخل هذا بلغة واحدة على الأقل.",
     save: "حفظ",
     cancel: "إلغاء",
     delete: "حذف",
@@ -303,7 +305,6 @@ const ar: Dictionary = {
     deleteItems: "حذف الأصناف أيضًا",
     deleteItemsDesc: "هذا يزيل كل الأصناف المرتبطة من المسودة.",
     chooseCategory: "اختر قسمًا…",
-    badiniRequired: "الاسم بالكردية (بادينية) مطلوب — اللغات الأخرى تعود إليه.",
   },
   publish: {
     successEyebrow: "تم النشر",
@@ -378,6 +379,33 @@ const ar: Dictionary = {
     destMenu: "راجع بيانات القائمة",
     clipboardBlocked:
       "تم حظر الوصول إلى الحافظة. حدّد رابط المجلد وانسخه يدويًا.",
+  },
+  draftState: {
+    unavailableTitle: "هذا محتوى تجريبي، وليس قائمتك",
+    unavailableBody:
+      "تعذّر تحميل قائمتك المحفوظة من Google Drive في هذه الجلسة. لا شيء مما يظهر هنا هو بياناتك، وتعديله لن يغيّر قائمتك، والنشر موقوف. أعد تحميل الصفحة للمحاولة مجدداً.",
+    recoveredTitle: "تمت استعادة قائمتك",
+    recoveredBody:
+      "كانت المسودة المحفوظة قد عادت إلى المحتوى التجريبي، فأُعيد بناؤها من قائمتك المنشورة. راجعها ثم انشرها عندما تكون جاهزاً.",
+  },
+  posImport: {
+    title: "استيراد من تصدير نقطة البيع",
+    description:
+      "حمّل ملفي الأقسام والمنتجات بصيغة JSON. تُقرأ الأسماء والأسعار والأقسام والصور فقط، وتُتجاهل حقول المخزون والباركود والمورّد.",
+    categoriesFile: "ملف الأقسام JSON",
+    productsFile: "ملف المنتجات JSON",
+    summary: "{categories} أقسام · {items} أصناف · {photos} صور",
+    replace: "استبدال القائمة",
+    append: "إضافة إلى القائمة",
+    working: "جارٍ الاستيراد…",
+    uploading: "رفع الصور {done}/{total}",
+    done: "تم استيراد {items} صنفاً. راجعها ثم انشرها.",
+    failed: "فشل الاستيراد",
+    photoFailures: "تعذّر رفع {count} صورة وتُركت فارغة.",
+    reviewWarnings: "{count} سجلات تحتاج مراجعة",
+    blockedTitle: "الاستيراد غير متاح",
+    blockedBody:
+      "تعذّر تحميل قائمتك المحفوظة، لذا يعرض المحرر محتوى تجريبياً. الاستيراد الآن قد يستبدل قائمتك الحقيقية. أعد تحميل الصفحة أولاً.",
   },
   settings: {
     eyebrow: "إعدادات مساحة العمل",

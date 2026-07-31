@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertTriangle,
   Building2,
   ChevronDown,
   ChevronRight,
@@ -291,6 +292,53 @@ const routeTitleKeys = {
   "/admin/settings": "settings",
 } as const;
 
+/**
+ * Shown when the saved menu could not be read and the editor is displaying the
+ * bundled sample instead. Without it the sample is indistinguishable from a
+ * real menu that lost its content, which is how a demo menu ends up published
+ * over a live one.
+ */
+function DraftUnavailableBanner() {
+  const { draftUnavailable, draftUnavailableReason, draftRecovered } =
+    useAdminEditor();
+  const { t } = useLocale();
+
+  if (draftUnavailable) {
+    return (
+      <div className="admin-draft-warning" role="alert">
+        <AlertTriangle size={17} />
+        <div>
+          <strong>{t("draftState", "unavailableTitle")}</strong>
+          <p>{t("draftState", "unavailableBody")}</p>
+          {draftUnavailableReason ? (
+            // Deliberately untranslated: this is the raw error for diagnosis.
+            <code className="admin-draft-warning__reason">
+              {draftUnavailableReason}
+            </code>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (draftRecovered) {
+    return (
+      <div
+        className="admin-draft-warning admin-draft-warning--recovered"
+        role="status"
+      >
+        <RefreshCw size={17} />
+        <div>
+          <strong>{t("draftState", "recoveredTitle")}</strong>
+          <p>{t("draftState", "recoveredBody")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 export function AdminShell({
   children,
   accountEmail = null,
@@ -468,6 +516,7 @@ export function AdminShell({
         </header>
 
         <main className="admin-content">
+          <DraftUnavailableBanner />
           <motion.div
             key={pathname}
             initial={{ opacity: 0, y: 7 }}

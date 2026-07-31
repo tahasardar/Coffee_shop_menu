@@ -78,6 +78,12 @@ export interface UploadDriveFileInput {
 
 export interface DriveAdapter {
   findChild(input: FindDriveChildInput): Promise<DriveFileMetadata | null>;
+  /**
+   * All non-trashed children of a folder. One listing replaces a metadata read
+   * per child, which is what keeps publishing a large menu at a handful of
+   * requests instead of hundreds.
+   */
+  listChildren(parentId: string): Promise<DriveFileMetadata[]>;
   getFile(fileId: string): Promise<DriveFileMetadata>;
   downloadFile(fileId: string): Promise<DriveDownload>;
   downloadJson(fileId: string): Promise<unknown>;

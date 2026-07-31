@@ -82,7 +82,6 @@ export type Labels = {
   menuTitleEmphasis: string;
   featuredEyebrow: string;
   featuredTitle: string;
-  featuredCopy: string;
   allItems: string;
   viewDetails: string;
   soldOut: string;
@@ -102,7 +101,6 @@ export type Labels = {
   contains: string;
   unavailable: string;
   visitTitle: string;
-  visitCopy: string;
   hours: string;
   closedDay: string;
   contact: string;
@@ -113,6 +111,7 @@ export type Labels = {
   backToTop: string;
   madeWith: string;
   seeAll: string;
+  seeAllCount: string;
   backToMenu: string;
 };
 
@@ -135,8 +134,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     menuTitleEmphasis: "this moment.",
     featuredEyebrow: "House favourites",
     featuredTitle: "A little something special",
-    featuredCopy:
-      "The cups and plates our regulars come back for, made fresh throughout the day.",
     allItems: "Full menu",
     viewDetails: "View details for",
     soldOut: "Sold out",
@@ -156,8 +153,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     contains: "Contains",
     unavailable: "Temporarily unavailable",
     visitTitle: "Come spend a little time with us",
-    visitCopy:
-      "A calm corner, warm light, and something delicious waiting on the table.",
     hours: "Opening hours",
     closedDay: "Closed",
     contact: "Contact",
@@ -168,6 +163,7 @@ export const LABELS: Record<MenuLocale, Labels> = {
     backToTop: "Back to top",
     madeWith: "Coffee, made thoughtfully.",
     seeAll: "See all",
+    seeAllCount: "See all {count} items",
     backToMenu: "Back to menu",
   },
   ar: {
@@ -188,8 +184,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     menuTitleEmphasis: "اللحظة.",
     featuredEyebrow: "اختيارات المقهى",
     featuredTitle: "شيء مميز لك",
-    featuredCopy:
-      "الأكواب والأطباق التي يحبها ضيوفنا، تُحضّر طازجة طوال اليوم.",
     allItems: "القائمة الكاملة",
     viewDetails: "عرض تفاصيل",
     soldOut: "نفد حالياً",
@@ -209,7 +203,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     contains: "يحتوي على",
     unavailable: "غير متوفر مؤقتاً",
     visitTitle: "اقضِ معنا وقتاً جميلاً",
-    visitCopy: "زاوية هادئة وضوء دافئ وشيء لذيذ بانتظارك.",
     hours: "ساعات العمل",
     closedDay: "مغلق",
     contact: "تواصل معنا",
@@ -220,6 +213,7 @@ export const LABELS: Record<MenuLocale, Labels> = {
     backToTop: "العودة للأعلى",
     madeWith: "قهوة محضّرة بعناية.",
     seeAll: "عرض الكل",
+    seeAllCount: "عرض كل الأصناف ({count})",
     backToMenu: "العودة إلى القائمة",
   },
   kmr: {
@@ -229,7 +223,7 @@ export const LABELS: Record<MenuLocale, Labels> = {
     explore: "تەماشەی مینویێ بکە",
     findUs: "مە ببینە",
     heroKicker: "قەهوە · شیرینی · بێهنڤەدان",
-    open: "نوکە ڤەکرتیە",
+    open: "نوکە ڤەکریە",
     closed: "نوکە دایخستیە",
     until: "هەتا",
     search: "ل قەهوێ، شیرینیان، دەسێرتان بگەڕیێ...",
@@ -240,8 +234,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     menuTitleEmphasis: "ڤێ گاڤێ.",
     featuredEyebrow: "دلخوازێن مە",
     featuredTitle: "تشتەکێ بچویک یێ تایبەت",
-    featuredCopy:
-      "ئەو کوپ و دەفریێن کڕیارێن مە یێن بەردەوام بۆ دزڤڕن، ب تازەیی د درێژیا ڕۆژێ دا دهێنە دروستکرن.",
     allItems: "هەمی مینو",
     viewDetails: "تەماشەی وردەکاریان بکە بۆ",
     soldOut: "نەمایە",
@@ -262,8 +254,6 @@ export const LABELS: Record<MenuLocale, Labels> = {
     contains: "پێک دهێت ژ",
     unavailable: "ب شێوەیەکێ کاتی بەردەست نینە",
     visitTitle: "وەرە دەمەکێ کورت دگەل مە دەرباز بکە",
-    visitCopy:
-      "گۆشەیەکا ئارام، ڕووناكییەکا گەرم، و تشتەکێ خۆش کو ل سەر مێزێ چاڤەڕێی تە دکەت.",
     hours: "دەمێن کارکرنێ",
     closedDay: "دایخستیە",
     contact: "پەیوەندی",
@@ -274,6 +264,7 @@ export const LABELS: Record<MenuLocale, Labels> = {
     backToTop: "بزڤڕە سەرڤە",
     madeWith: "قەهوە، ب هویری هاتیە دروستکرن.",
     seeAll: "هەمیان ببینە",
+    seeAllCount: "هەمی {count} تشتان ببینە",
     backToMenu: "زڤڕین بۆ مینوی",
   },
 };
@@ -290,6 +281,12 @@ const LANGUAGE_NAMES: Record<string, string> = {
  * These are the same names the admin dictionary uses, indexed from Sunday to
  * match `OpeningDay.day`.
  */
+/**
+ * Cards shown per category before the rest move to the category page. Three
+ * full rows on the widest grid, so the preview never ends mid-row.
+ */
+const CATEGORY_PREVIEW_LIMIT = 9;
+
 const BADINI_WEEKDAYS = [
   "ئێک شەمبی",
   "دووشەمبی",
@@ -587,6 +584,19 @@ export function ItemDialog({
     resolveText(item.fullDescription, locale, fallbackLocale) ||
     resolveText(item.shortDescription, locale, fallbackLocale);
 
+  /*
+    Imported menus often carry nothing but a name, a price and a photo. The
+    two-column layout then reserves half the dialog for an empty column, so a
+    bare item gets a single-column card instead: the photo, then the name and
+    price beneath it.
+  */
+  const hasDetails =
+    Boolean(fullDescription) ||
+    item.variations.length > 0 ||
+    item.addOns.length > 0 ||
+    item.dietaryLabels.length > 0 ||
+    item.allergens.length > 0;
+
   const close = () => {
     dialogRef.current?.close();
   };
@@ -601,7 +611,7 @@ export function ItemDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="pm-dialog"
+      className={`pm-dialog ${hasDetails ? "" : "pm-dialog--compact"}`}
       aria-label={`${labels.details}: ${name}`}
       onClose={onDismiss}
       onCancel={(event) => {
@@ -614,7 +624,7 @@ export function ItemDialog({
       }}
     >
       <motion.div
-        className="pm-dialog-panel"
+        className={`pm-dialog-panel ${hasDetails ? "" : "pm-dialog-panel--compact"}`}
         initial={reduceMotion ? false : { opacity: 0, y: 32, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 360, damping: 34 }}
@@ -924,15 +934,11 @@ export function LanguageMenu({
             aria-activedescendant={`pm-language-option-${languages[activeIndex]}`}
             onKeyDown={onListKeyDown}
             initial={
-              reduceMotion
-                ? { opacity: 0 }
-                : { opacity: 0, y: -8, scale: 0.96 }
+              reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduceMotion
-                ? { opacity: 0 }
-                : { opacity: 0, y: -8, scale: 0.96 }
+              reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }
             }
             transition={{
               duration: reduceMotion ? 0.01 : 0.18,
@@ -964,7 +970,9 @@ export function LanguageMenu({
                   >
                     {meta?.native ?? language.toUpperCase()}
                   </span>
-                  <span className="pm-language__latin">{meta?.latin ?? ""}</span>
+                  <span className="pm-language__latin">
+                    {meta?.latin ?? ""}
+                  </span>
                   <Check
                     size={15}
                     aria-hidden="true"
@@ -1485,7 +1493,6 @@ export function PublicMenuExperience({
                       <p className="pm-eyebrow">{labels.featuredEyebrow}</p>
                       <h2 id="featured-heading">{labels.featuredTitle}</h2>
                     </div>
-                    <p>{labels.featuredCopy}</p>
                   </motion.div>
                   <div className="pm-feature-grid">
                     {featured.map((item, index) => (
@@ -1508,6 +1515,19 @@ export function PublicMenuExperience({
                 {visibleCategories.map((category, categoryIndex) => {
                   const categoryItems =
                     filteredByCategory.get(category.id) || [];
+                  /*
+                    A long category would otherwise bury every category below
+                    it, so the menu shows a preview row and sends the rest to
+                    the category page. While a search is running the cap is
+                    lifted: those items are matches the visitor asked for, and
+                    the category page does not carry the query.
+                  */
+                  const isTruncated =
+                    !normalizedQuery &&
+                    categoryItems.length > CATEGORY_PREVIEW_LIMIT;
+                  const shownItems = isTruncated
+                    ? categoryItems.slice(0, CATEGORY_PREVIEW_LIMIT)
+                    : categoryItems;
                   const description = resolveText(
                     category.description,
                     locale,
@@ -1557,7 +1577,7 @@ export function PublicMenuExperience({
                         </Link>
                       </motion.div>
                       <div className="pm-item-grid">
-                        {categoryItems.map((item, index) => (
+                        {shownItems.map((item, index) => (
                           <ItemCard
                             key={item.id}
                             item={item}
@@ -1570,6 +1590,20 @@ export function PublicMenuExperience({
                           />
                         ))}
                       </div>
+                      {isTruncated ? (
+                        // Repeated below the grid: after nine cards the link in
+                        // the heading is well off screen.
+                        <Link
+                          className="pm-category-more"
+                          href={`/category/${encodeURIComponent(category.id)}?lang=${locale}`}
+                        >
+                          {labels.seeAllCount.replace(
+                            "{count}",
+                            String(categoryItems.length),
+                          )}
+                          <ArrowUpRight size={15} aria-hidden="true" />
+                        </Link>
+                      ) : null}
                     </section>
                   );
                 })}
@@ -1605,9 +1639,13 @@ export function PublicMenuExperience({
               <p className="pm-eyebrow">{labels.visit}</p>
               <h2>{labels.visitTitle}</h2>
             </motion.div>
-            <motion.p {...animationProps(reduceMotion, 0.08)}>
-              {about || labels.visitCopy}
-            </motion.p>
+            {/* The stock blurb is gone; only a description the owner actually
+                wrote is shown, so this stays empty until Business is filled in. */}
+            {about ? (
+              <motion.p {...animationProps(reduceMotion, 0.08)}>
+                {about}
+              </motion.p>
+            ) : null}
           </div>
 
           <div className="pm-visit-grid">

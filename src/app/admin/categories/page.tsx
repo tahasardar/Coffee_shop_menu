@@ -38,7 +38,7 @@ import {
   enabledContentLocales,
   LocalizedField,
   localizedValueFrom,
-  missingRequiredTranslation,
+  missingAllTranslations,
   type LocalizedValue,
 } from "@/components/admin/localized-field";
 import { useLocale } from "@/lib/i18n/context";
@@ -253,8 +253,8 @@ export default function CategoriesPage() {
   const saveCategory = handleSubmit((values) => {
     // Badini is what every other language falls back to, so a category without
     // it would render blank for anyone whose language is missing.
-    if (missingRequiredTranslation(name)) {
-      setNameError(t("categories", "badiniRequired"));
+    if (missingAllTranslations(name)) {
+      setNameError(t("common", "anyLanguageRequired"));
       return;
     }
     setNameError(undefined);

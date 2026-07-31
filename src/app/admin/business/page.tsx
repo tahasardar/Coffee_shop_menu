@@ -18,7 +18,7 @@ import {
   enabledContentLocales,
   LocalizedField,
   localizedValueFrom,
-  missingRequiredTranslation,
+  missingAllTranslations,
   REQUIRED_CONTENT_LOCALE,
   type LocalizedValue,
 } from "@/components/admin/localized-field";
@@ -41,10 +41,13 @@ const optionalUrl = z.union([
   z.string().trim().url("Enter a complete URL including https://"),
 ]);
 
+/*
+  Only the inputs the form actually registers. Name, short description and
+  about live in LocalizedField state outside react-hook-form — declaring them
+  here made the resolver receive `undefined` for a required field, which failed
+  every submit with no visible error and left the save button dead.
+*/
 const businessFormSchema = z.object({
-  name: z.string().trim().min(1, "Business name is required.").max(120),
-  shortDescription: z.string().trim().max(220),
-  about: z.string().trim().max(2_000),
   phone: z.string().trim().max(40),
   whatsapp: z.string().trim().max(40),
   email: z.union([
@@ -159,8 +162,8 @@ export default function BusinessPage() {
   const saveProfile = handleSubmit((values) => {
     // Badini is the fallback every other language resolves to, so a profile
     // without it would render blank for anyone whose language is missing.
-    if (missingRequiredTranslation(name)) {
-      setNameError(t("categories", "badiniRequired"));
+    if (missingAllTranslations(name)) {
+      setNameError(t("common", "anyLanguageRequired"));
       return;
     }
     setNameError(undefined);

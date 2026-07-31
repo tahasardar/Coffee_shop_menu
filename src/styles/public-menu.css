@@ -1224,6 +1224,33 @@
   gap: 22px;
 }
 
+.pm-category-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-block-start: 22px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1px solid var(--pm-line);
+  border-radius: 999px;
+  background: var(--pm-cream);
+  color: var(--pm-primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+
+.pm-category-more:hover,
+.pm-category-more:focus-visible {
+  border-color: color-mix(in srgb, var(--pm-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--pm-primary) 8%, transparent);
+}
+
+[dir="rtl"] .pm-category-more svg {
+  transform: scaleX(-1);
+}
+
 /*
   Category page. It reuses the menu's header, item grid, dialog and footer, so
   only the page shell and its heading need styling. There is no hero here, so
@@ -2034,6 +2061,41 @@
   box-shadow: 0 35px 100px rgba(27, 19, 13, 0.32);
 }
 
+/*
+  Compact variant: an item with no description, options, extras or allergens.
+  A single column sized to the photo, so nothing is reserved for text that
+  does not exist.
+*/
+.pm-dialog--compact {
+  width: min(460px, calc(100vw - 34px));
+  max-height: min(calc(100dvh - 34px), 780px);
+}
+
+.pm-dialog-panel--compact {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(calc(100dvh - 34px), 780px);
+}
+
+.pm-dialog-panel--compact .pm-dialog-image {
+  min-height: 0;
+  aspect-ratio: 1;
+}
+
+.pm-dialog-panel--compact .pm-dialog-content {
+  padding: 24px 26px 30px;
+  overflow: visible;
+}
+
+.pm-dialog-panel--compact .pm-dialog-heading {
+  align-items: center;
+}
+
+/* Two classes deep so it outranks the .pm-dialog h2 sizes set in the
+   breakpoints further down the file. */
+.pm-dialog-panel--compact .pm-dialog-heading h2 {
+  font-size: clamp(24px, 5vw, 32px);
+}
+
 .public-menu .pm-dialog-close {
   position: absolute;
   z-index: 4;
@@ -2606,23 +2668,35 @@
     display: none;
   }
 
+  /* Centred card rather than a bottom sheet, with a margin on every side so
+     it reads as a dialog over the menu instead of a panel welded to the edge. */
   .pm-dialog {
-    width: 100vw;
-    max-height: 94dvh;
-    margin: auto 0 0;
-    border-radius: 28px 28px 0 0;
+    width: calc(100vw - 26px);
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    border-radius: 26px;
   }
 
   .pm-dialog-panel {
     grid-template-columns: 1fr;
-    max-height: 94dvh;
+    max-height: calc(100dvh - 40px);
     overflow-y: auto;
-    border-radius: 28px 28px 0 0;
+    border-radius: 26px;
   }
 
   .pm-dialog-image {
-    min-height: 42dvh;
-    max-height: 390px;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+    max-height: 44dvh;
+  }
+
+  .pm-dialog--compact {
+    width: calc(100vw - 26px);
+  }
+
+  .pm-dialog-panel--compact .pm-dialog-image {
+    aspect-ratio: 1;
+    max-height: 52dvh;
   }
 
   .pm-dialog-content {
@@ -2638,10 +2712,14 @@
     font-size: 39px;
   }
 
+  /* Back inside the panel: `fixed` was anchoring it to the old bottom sheet,
+     which leaves it floating away from a centred card. */
   .public-menu .pm-dialog-close {
-    position: fixed;
-    inset-block-start: calc(6dvh + 14px);
-    inset-inline-end: 14px;
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    width: 38px;
+    height: 38px;
   }
 
   .pm-dialog-description {
@@ -2890,6 +2968,12 @@
 @container publicmenu (max-width: 1000px) {
   .pm-dialog {
     width: min(940px, calc(100vw - 20px));
+  }
+
+  /* Restated because the rule above shares its specificity and would otherwise
+     stretch a photo-only item back to full width. */
+  .pm-dialog--compact {
+    width: min(460px, calc(100vw - 20px));
   }
 
   .pm-dialog h2 {

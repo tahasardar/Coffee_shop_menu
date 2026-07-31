@@ -258,3 +258,55 @@ export const mockDraftMenu = createDraftFromPublic(
   mockMenu,
   new Date("2026-07-30T09:00:00.000Z"),
 );
+
+type MenuContent = {
+  categories: ReadonlyArray<{ id: string; name: Record<string, string> }>;
+  items: ReadonlyArray<{
+    id: string;
+    name: Record<string, string>;
+    price: number;
+  }>;
+};
+
+function stableLocalizedText(value: Record<string, string>): string {
+  return Object.keys(value)
+    .sort()
+    .map((locale) => `${locale}=${value[locale]}`)
+    .join("");
+}
+
+/**
+ * Identity of a menu's visible content, independent of key order or entry
+ * order.
+ */
+function menuContentFingerprint(menu: MenuContent): string {
+  const categories = menu.categories
+    .map((c) => `${c.id}${stableLocalizedText(c.name)}`)
+    .sort();
+  const items = menu.items
+    .map((i) => `${i.id}${stableLocalizedText(i.name)}${i.price}`)
+    .sort();
+  return JSON.stringify({ categories, items });
+}
+
+const SAMPLE_FINGERPRINT = menuContentFingerprint(mockMenu);
+
+/**
+ * Whether a menu is the bundled sample *untouched*.
+ *
+ * Deliberately exact rather than checking entity-ID lineage. Owners are
+ * expected to build their menu by editing the demo entries, which keeps the
+ * sample's IDs — so an ID-based test would classify a real, hand-built menu as
+ * "sample" and make it eligible to be silently replaced. Requiring the names
+ * and prices to match as well means a positive result guarantees there is no
+ * owner work to lose.
+ *
+ * An emptied menu is not the sample either: clearing every entry is a
+ * deliberate act and must never be treated as recoverable-over.
+ */
+export function isPristineBundledSampleMenu(menu: MenuContent): boolean {
+  return (
+    menu.categories.length > 0 &&
+    menuContentFingerprint(menu) === SAMPLE_FINGERPRINT
+  );
+}

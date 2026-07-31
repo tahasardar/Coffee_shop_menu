@@ -76,6 +76,11 @@ export async function PUT(request: Request) {
     const input = JSON.parse(text) as unknown;
     const file = await service.saveDraft(setup.draftMenuFileId, input, {
       expectedEtag,
+      // Writing the bundled sample over a real menu is refused unless the
+      // caller says it meant to reset, which keeps a stale tab or a replayed
+      // autosave from erasing the owner's menu.
+      allowSampleReset:
+        request.headers.get("x-allow-sample-reset") === "1",
     });
 
     return Response.json(

@@ -1,0 +1,2608 @@
+{
+  "schemaVersion": 1,
+  "revision": 6,
+  "updatedAt": "2026-07-30T21:00:18.722Z",
+  "publishedAt": "2026-07-30T21:00:18.722Z",
+  "business": {
+    "name": {
+      "en": "Daily Dose Cafe",
+      "ar": "مقهى ديلي دوز",
+      "ku": "کافێی دەیلی دۆز"
+    },
+    "shortDescription": {
+      "en": "Your daily coffee, fresh pastry, and a welcoming pause in Duhok.",
+      "ar": "قهوتك اليومية، ومعجنات طازجة، واستراحة دافئة في دهوك.",
+      "ku": "قاوەی ڕۆژانەت، شیرینیی تازە و پشوویەکی خۆش لە دهۆک."
+    },
+    "about": {
+      "en": "Daily Dose Cafe brings carefully made coffee, fresh pastries, and easygoing hospitality to Shakhke every day.",
+      "ar": "يقدّم مقهى ديلي دوز قهوة محضّرة بعناية ومعجنات طازجة وضيافة دافئة يومياً في شاخكي.",
+      "ku": "کافێی دەیلی دۆز هەموو ڕۆژێک قاوەی بە وردی ئامادەکراو، شیرینیی تازە و میواندارییەکی خۆش لە شاخکێ پێشکەش دەکات."
+    },
+    "logoFileId": null,
+    "coverFileId": null,
+    "timezone": "Asia/Baghdad",
+    "currency": {
+      "code": "IQD",
+      "symbol": "د.ع",
+      "symbolPosition": "after",
+      "decimalDigits": 0
+    },
+    "theme": {
+      "preset": "modern-coffee",
+      "primaryColor": "#5C3A2E",
+      "accentColor": "#C9904D",
+      "appearance": "light"
+    },
+    "openingHours": [
+      {
+        "day": 0,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 1,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "isClosed": false,
+        "periods": [
+          {
+            "opens": "08:00",
+            "closes": "01:00"
+          }
+        ]
+      }
+    ],
+    "defaultLanguage": "en",
+    "languages": [
+      "en",
+      "kmr",
+      "ar"
+    ],
+    "logoUrl": "/images/daily-dose-logo.png",
+    "coverUrl": "/images/cafe-hero.png",
+    "contacts": {
+      "phone": "+9647502315086"
+    },
+    "address": {
+      "displayText": "Duhok, Shakhke, opposite Khanke Fish Restaurant",
+      "googleMapsUrl": "https://maps.google.com/?q=Duhok%2C+Shakhke%2C+opposite+Khanke+Fish+Restaurant"
+    }
+  },
+  "categories": [
+    {
+      "id": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Hot Coffee"
+      },
+      "description": {},
+      "imageFileId": "1EmwQyveYlkm33DGeYUvfHm69g0kAtfUX",
+      "sortOrder": 0,
+      "isVisible": true
+    },
+    {
+      "id": "75bcefca-bded-4d1b-9f88-8c022beb8f3e",
+      "name": {
+        "en": "Ice"
+      },
+      "description": {},
+      "imageFileId": "1CfiZPVmUIW70lPhJjqkFbyrdSjYmP8-Z",
+      "sortOrder": 1,
+      "isVisible": true
+    },
+    {
+      "id": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Coffee"
+      },
+      "description": {},
+      "imageFileId": "170K-jhGL1UzW45XkjX3stZmkS_CFU10r",
+      "sortOrder": 2,
+      "isVisible": true
+    },
+    {
+      "id": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Juices"
+      },
+      "description": {},
+      "imageFileId": "1ANVPECPAL6oYwciV1kzBna4UXsnaNRKe",
+      "sortOrder": 3,
+      "isVisible": true
+    },
+    {
+      "id": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Mojito"
+      },
+      "description": {},
+      "imageFileId": "1lMZm2smDbtAAwRauW52eOQrJ3gef8dsP",
+      "sortOrder": 4,
+      "isVisible": true
+    },
+    {
+      "id": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Redbull"
+      },
+      "description": {},
+      "imageFileId": "1rr2MR-Ak3Cpduvao6-FSS2ny7z_OkDQu",
+      "sortOrder": 5,
+      "isVisible": true
+    },
+    {
+      "id": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Milkshake"
+      },
+      "description": {},
+      "imageFileId": "13C-aSXG3FTfqr6by-1rj4SKyq8CmoLb8",
+      "sortOrder": 6,
+      "isVisible": true
+    },
+    {
+      "id": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Frappuccino"
+      },
+      "description": {},
+      "imageFileId": "1oL0Y4QXVw8I3E7IvXd7IF-krGKpNfu6G",
+      "sortOrder": 7,
+      "isVisible": true
+    },
+    {
+      "id": "b05d48d8-bdb4-42ff-8d8a-1e45983663d2",
+      "name": {
+        "en": "Cake"
+      },
+      "description": {},
+      "imageFileId": "1Ywp2mWsXS18gTa3QwSuUfHH1m7SZOouC",
+      "sortOrder": 8,
+      "isVisible": true
+    },
+    {
+      "id": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Energy"
+      },
+      "description": {},
+      "imageFileId": "1ZrbLhiqoOOal6e6mnz1qgifdb4AO4dgO",
+      "sortOrder": 9,
+      "isVisible": true
+    },
+    {
+      "id": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "Drinks"
+      },
+      "description": {},
+      "imageFileId": "15Bf5pIkqN6DciIYWmjfd8OZ861dCYyg-",
+      "sortOrder": 10,
+      "isVisible": true
+    }
+  ],
+  "items": [
+    {
+      "id": "d5048657-3dfd-4144-ac8e-964d17d1c702",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Single Espresso"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1vqcxcOA--O8jniFRO5j17SrN2fcwU_nG",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ab3efe6e-529f-4f18-b5fe-6d9e329a5710",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Latte"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1Xti8Gts3TEpyQn2NPkRXK5iXrqG7_Bxc",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "e0e5eead-498a-490c-91f5-908f5fafb0b9",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Orange Juice"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "10UPaN6di9f9IsjA8itCzERvkf2pwolFc",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "1810fa15-61ce-42ec-babe-7eb761f68397",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Classic Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1O5FyrtqY-7yWHuf568iqE7AumIFoi29y",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5e518f22-c554-4316-928c-354867c209d8",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Strawberry RedBull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1dwYwhtq4r_Wjey2WvU-FuxGd8QM1qqXJ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "36208e5c-277c-41d2-802a-b9ee54b7a4e9",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Caramel + Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1yPIVjhXy1qTtnSQ7rRxpjyrrPVWheJ-2",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5d7859cf-0c81-4211-b906-9ce2a57921f3",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Caramel + frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1H1mpRZORKlrbZ1PsY1gURTyvaXlV7qtm",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "304ec395-43f7-4d59-a0a1-29053b8bf655",
+      "categoryId": "b05d48d8-bdb4-42ff-8d8a-1e45983663d2",
+      "name": {
+        "en": "Cookies"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1J26r3f8GAJm7jLIBJEz0O5kmi9Si3nsd",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "fd238400-5e93-4b1f-9f51-90720a087811",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Normal Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1P5GmMPdaiIIdA4J_JftAcysW_PHqPR1j",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "3c843ffc-21d1-4490-901e-9e5eb00b855c",
+      "categoryId": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "200ml Water"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 1000,
+      "compareAtPrice": null,
+      "imageFileId": "1uVZiDk2fU-QqAmPZ07wtS_-UqxvxlMv4",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 0,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ffa240df-34ee-4861-a4a4-a454130e7e90",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Double Espresso"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1dqd9USSjdJmTnmQOr1goZxHHCO9Gv3yo",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "2090ef34-ec60-4136-abb2-c323a5ec9a5a",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Caramel Ice Latte"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "19ALm8BdaOX3my4xfqpZDBix_B5TSlrow",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "63a569bd-8173-4fd6-9fff-03c68582c972",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Lemon Juice"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1KBVg7t7HR5EYorCshl9f4qdjFE5zrpye",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "e07592df-34de-49c6-929a-d457286030e1",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Strawberry Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1Mw8yvR5-TfQ8MG79901FCZU8tJa9w7bw",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "12b327e7-33c8-492f-9eda-9b805e78b9a8",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Blueberry Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1tuGCLm7asIuLYnfRDoHL5ZXrSfhqGQ6Y",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a3193909-9100-4a65-9595-064106531af3",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Oreo Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1e95D47UKZ3qbwTETsGjddcrrEU6vjKW2",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a53187b2-2d55-42e9-b981-494594468dbe",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Oreo Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1qq1aQfDbKPvKnYEVcIvvRLAA4NOxGJV4",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "c62c455d-a02a-4007-839c-cb7c26ffe597",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "White Tiger"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1auR2CtlwfRygv3WV4d10Se1x3a7vCOBp",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a277d55c-9bf2-45fe-b682-ad918501ac41",
+      "categoryId": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "Coca Cola"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 1000,
+      "compareAtPrice": null,
+      "imageFileId": "1PpWmQVPwWouuWRd9cf2rMEjVF86xeWzp",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 1,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ba3a0848-973a-4d48-8628-c5541ccf05f4",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Turkish Coffee"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1TEigenMefsu1meWb9V7Pt0749Iemf_zS",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "8c583544-4a2c-4e8a-b00b-8d0e6f2b74a2",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Cayppacino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1PPdWzwRaDicZRrKpC4soGKR_wfPBTHvQ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ad51fba8-64c3-4171-abc9-6a1ce8a338a6",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Blue Hawaii"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1Ex-cKN1Krw7mn22on6onhV9TLJbSA1Vb",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "140d0136-da67-409e-b624-1a5e288eef8f",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Blueberry Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1fiFPpapL0TUYmqpX45ehEBQcye5EmSGZ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5342349d-ff9d-4421-9c73-9133d3a87de7",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Black berry Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1N5fpsu5G42SM7-04Gk_X9X1cr5IC_h5J",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "3ae0e328-1398-4687-bc01-835fc230a245",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Lotus Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "187-aXa3G40lABBiKRyWfIrsMaUfxpYcd",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d0155b9d-c1bd-43da-b1bc-136850ca8766",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Lotus Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1O82k0b8ewA73XsUEafuwc2Hqe992Fuwe",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "41f9d49f-dec2-400b-abfa-fc9003251361",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Tiger"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "11SLZvBLMkEAMDDC9QnLRX3Z_UvM0_XfJ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "2b43e8e4-58cc-41e5-839c-ade32ca5854e",
+      "categoryId": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "Sprite"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 1000,
+      "compareAtPrice": null,
+      "imageFileId": "1OjkiuxrjQDn3x1fmz6QW5DgtEWpzsgv_",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 2,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "33e74512-a588-4fde-b201-58698e8e741b",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Macchiato"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1M-c5m6qI7xdQmKtoiqSEx8ZZlL_2EwZ0",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "81bfdb47-fa78-400f-b15b-e4eb6e710ab8",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Mocha"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1e61Sv4PG8t-IBOMfke2ddlKVmGX5prBJ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "02147652-0368-4992-8421-d96d8225f93c",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Mint Lemon"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1uWQpADyXbjKs9FGn2g_BYvr_RqLoGSet",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "f0dc6d31-cb5e-4dcd-a762-aba8dd0f92af",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Black Berry Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "10MVt2sEPj1zYkTSZu9pHbtBCQsC8LCx3",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "bab2ff99-ebde-4a78-ae59-7eb410848c14",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Raspberry Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1DVTQhARQ61gsE5KhgvrgVIexo99HsrQH",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "22d27ae4-b100-4818-886d-4351ab66f4e5",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Kinder Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1S3OHlWiJuf0lLxwRTizbVHPdKWTUCNun",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5aa4a918-182e-468f-8b01-096f88e2a8ef",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Nutella Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1iDv3YgJFgUCkjBJG7xIxsaaF0bTiO2Yv",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "49ce3027-da98-40f7-9009-f521e2fb3a7c",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Action"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1uQWsvARh8zWmeDg_hpP4oWStwgjJ1cyd",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ce4e2bc1-8027-4aee-aa16-9bba98fd7175",
+      "categoryId": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "Soda"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 1000,
+      "compareAtPrice": null,
+      "imageFileId": "1ujfi1gT6s10o3rJ8wQUNfU8F14IyccBt",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 3,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "837b5404-e583-4e86-9086-01415aa87173",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Americano"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1RVAPNFTHEy9E6pY7HOO9qLrjRDrWH52X",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "9cce1d14-29ae-4057-b8dc-ca9f3d2468b6",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "lce macchiato"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1kjikVT9NyLcKvQl7u49gV3c7q2F7lZkF",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "686f93f8-4e82-46a4-aea3-89013d667d30",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Polo Juice"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1oDfIU3MTGR7tz1hi8dy5O5cL1c_KFrVF",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "98c374b2-a6a6-4062-986c-e95906a39268",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Rassberry Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "161DNBAb5DDzWj1qZ8ch1yz-UY3yeT82a",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "eaf3c1a8-6022-4ac3-990b-c2fb1f07376e",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Passion Fruit Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1-sYNZbT2MejaOXYTNqg8osCSsr6z8wun",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "00135c38-abf8-4519-b896-b7edfcf18afb",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Kinder bueno Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "13Ai_lqZPA9iY4vJ2XUWic_CDGLFRQe-B",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "82436c0e-87b9-4c3d-a920-7f66e62f82c8",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Kinder Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1cIAk3zvm4D3T-bvk5jW-sBi9ZGy6b8lS",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "8da59c52-7b3f-4ee3-a3dc-2c9f15b3927c",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Hell"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1MSXRf2dMPmFnpBHe-ofeZ1oWb1RA7ySt",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "20585e00-1394-4d32-a4d9-f27a5cc714a3",
+      "categoryId": "e6d8f04d-502a-41bb-80bd-8183c529c32f",
+      "name": {
+        "en": "Tea"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 1000,
+      "compareAtPrice": null,
+      "imageFileId": null,
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 4,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "0197ddf0-95a1-4a50-93c1-f8e6d8038968",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Coffee Cream"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1gOBLSpj16u0x9aa1bQqiEm0HxDY1TX6Z",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "64c33a28-90a5-4e0d-933d-3688a5c86cbb",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Spanish Latte"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1jPUuVBdMORl8Gkof2klvnoTL1E3RQYfC",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "f725f8e2-013b-41dc-a6ab-6026edc1ea95",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Banana Juice"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1FclfTovsk1x1xXdHIpVikO4YhApM2cJR",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "f8d6270b-306d-4e4c-bd31-d58973e8a869",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Blue Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1fljTpkwd_FynzWrkNV3c9zsvmNoMyJgq",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d424c4df-07d4-4e6b-acd3-78bdb6226482",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Peach Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1CCdRetbYS5D0x0xpX7xX7SPUNwJeEBR-",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "c7022e73-be91-49ed-a442-67059836ef8f",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Snickers Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1iTQsd-pYzR1aBiUnH8qneUqlpPWElMQQ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "c4217589-fed2-478d-b92d-baec6dae81dc",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Kinder bueno Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1-s70stEnxiFoxy2fvunjGvBnF_Pw33FK",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "9c8a46f7-aa94-4325-b49c-d0128c537236",
+      "categoryId": "5f679610-cf46-426b-b4ff-b755a2acba76",
+      "name": {
+        "en": "Pling"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1WAkNPsWkJ6FieG7ISc_J2XuR9DoJmQym",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 5,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "841a9ad5-2e2e-4c8a-b643-5b301153a0f2",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Cauppacino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1bfRk1jiI0YDQ-PJhTXLli3Qd3SnqKVIl",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "6c470562-e1cf-4e10-8bdf-969b6a4ef699",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice White Mocha"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1KOprQ38D-EYkImJ6kQKCe3iC1ZPQlShb",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a31e18f6-f868-4bda-929b-d434e57fac32",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Avocado"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1OXC6NQmwKvWuFwfgyzFNiVgOMYMN14-R",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "09de7026-ace5-4df1-a237-6afe1109687c",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Orange Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "15zV3gEZcAj5B2DZYVs-CcqmP6XUOfojC",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "75b5ea96-7730-4555-84f2-8673d351361a",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Blue Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "15_wl5xA7x1X08xwsVdAfunSb1kjBsSfU",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "524f1ea5-de54-4428-9883-d1424624457c",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Mars Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1Hy_MRhtSIiXPlqncW7lj8VLAX1iz_lxQ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "49e966d6-a716-43cf-9bbe-ce3c5861ab29",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Mars Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1W3UadRYIBvOhCGsrSZXhiDy9RyEFHxnN",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 6,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "cac922b5-1f0a-4389-a333-715e72b82ea3",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Mocha"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1qWAKJdowbdgWvp1Z2h1csA5IVNHca6QG",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a8463267-8da9-4291-b28f-a3129b6b59d3",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Americano"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1oN1G3O72V7Fhlpfnlxc7YgjhNTtE9OIB",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "f15acc42-f43c-4322-8698-3260336e5727",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Mango"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1GgzfqvfFpZ8hSFsssk_h8ngpKE4xdUb9",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "a6c9f8f6-c982-44e8-8c6f-5769a68a3f48",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Peach Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1whF7utvoE_9pXaiIRobz_a4eMboqFkTI",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ece9a032-c373-4a2e-a3ca-b21e86c64fdf",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Pomegranate Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1bik4A5gU6ab8RUGeQzWiXRiOxewjug7D",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "6c9430e3-1734-4e40-9260-72578b29d69e",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Twix Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1kwImMrPfjuy_fLjykB7r0l3hLBRK200d",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "900f8639-94b1-4167-8682-41e813909cb1",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Twix  Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1Tlfl5-YVS199MXiO3gQ1NIJmmW59lgPY",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 7,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "b16b31a0-10ea-40ca-abb4-69e4a94363f7",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "White Mocha"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "15N5bibkVIFamzgU6c6kTcA3EWYIFttQN",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "3b07a43d-aed6-4332-b952-1e61874bd30a",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "lce Fredo Espresso"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1q2kRIflI3wPu-e-4Nhs_8ErEs7LLETCz",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "4484510d-9c56-442b-9dd0-634fca5214f4",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Pineapple"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1IZwq3xLIeGilIjTknn8f8slfUZXMIPGx",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "e8757c6f-3f3e-470b-a785-514c999c9f69",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Cherry Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1aIUX3Z0R0Mx1merKgJtLmbVRaTsN_0ZZ",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "79f56b1b-11d3-4f70-9e12-1c587656b2d8",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Mango Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "14X5X7_M_PQsUnKEFAt6I_zAaOTWGX7ig",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "aa17b324-a5d6-4b04-a7e4-51f0bff1b98d",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Coconut  Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "12SDU4hATSwgUXkfsLXXBuXSfsfrq5o5d",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d201b9f7-74ec-4d2c-85ac-876ccf8ed8cd",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Coconut Chocolate Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1eu23F9cE4HPo2IWg_gq6E5rYOjl-9pN2",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 8,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5705f047-f276-4d0d-a004-e337afe4a5b1",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Nuteleno"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1T9KB-PwOe_j7o97YRjI8F4BdpE1Iocut",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d857b349-a449-48be-8676-298ea17b2d93",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Dalgona Coffee"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1kzw3Do-wXIFoHP65_PQWslwYg7ZGCHih",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "c3f30cb3-235d-4825-84ca-4c4e2b898986",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Pina Colada"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1r8kkoIWcS9HVq2BB89CwcxK7hSbRMVce",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "1413292d-7281-4990-a432-82d2fa4db192",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Mango Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1DMw1pqd0h2d1B3HlPTNw_vJ4wMzyf_Wi",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "9809eaf1-da25-41ad-8233-2c67825a9741",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Cherry Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1kaDBbxYXjgs_esOQbIs0qfNkrdwD6Cx0",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "0fc5fb46-1f42-414f-a8c7-9e1505a378a6",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Chocolate Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1tB3U1ceAtphCUNeee7Ij_uReeRc33_tT",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "7a4ca25e-ef24-4ccb-89c7-206aecf4fb44",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Chocolate Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1AH6UkV-NxpZ6OSQ-vfhq7ST3cqfspwbW",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 9,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "fed559c1-b0e7-41d6-b736-ca5412c6f11b",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Latte Macchiato"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1lFm7AsytvHlx441MeHUL65Fg9V58FZdG",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "348e20c6-9dc6-4f27-9812-dd0d2b5ddbad",
+      "categoryId": "1ef14078-d930-49d1-8327-80b509c37596",
+      "name": {
+        "en": "Aca Lemon"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1iYt_CdnMOuO4fCFEZdxFXKJfSrYqT6-o",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "2d3c1d92-bc43-4b14-8044-779774adcd8d",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Pinapple Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1Cjv4XYhRC6QbFEskAdCk8qS-XAAXX5wp",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "8fcb3dda-7234-4a7a-9d91-42d7865f3ee5",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Kiwi Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1LxuPi8GfLgflZ2WIdU-WNerJCMfvAZOI",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "2be9e7f8-6eab-46c4-bfb3-576343d69593",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Strawberry Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "14I2JwG7rMWSAtSLL-rI0xvD-wcDqJZLR",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d619b806-dc17-4e0e-87f2-f806c4a03e3d",
+      "categoryId": "90e5fa55-ef18-4ce6-886b-97908b2a2333",
+      "name": {
+        "en": "Strawberry Chocolate Frappuccino"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "14-_vEkeUUBEDGTznKwPxcLD2sVEEwyy8",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "f784575c-4bf2-4039-82e2-813bd1746102",
+      "categoryId": "6f9d564d-9b54-4033-8ec5-70dc9f120ea6",
+      "name": {
+        "en": "Ice Coffee Double"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 6000,
+      "compareAtPrice": null,
+      "imageFileId": null,
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 10,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "19e4804c-6e64-4951-8232-f316480fd9f9",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Caramel Latte+"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1F2pTSi6Vm_ENkIoE6MAOB9u6KyF9Zeg5",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 11,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "6cfcce33-d001-4bef-bd45-762cd327f27f",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Passion Fruit Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1of5ToNHd7Pa1PPjcpZZWKm8HjbezWF4J",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 11,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "d299db86-9579-415d-8724-b16b25981463",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Pineapple Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "16Z4QFOx76KOzDhPIWrSJaa4NSN5YoDZm",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 11,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "c1c26b70-1635-4ddf-adea-b94a547f862f",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Strawberry Chocolate Milkshake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1p5oXC__U9pldqVjRGPLYHvYD4c5HS-A1",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 11,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "ba743595-e6d5-4821-938a-0d054bb1949c",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Spanish Latte"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 4000,
+      "compareAtPrice": null,
+      "imageFileId": "1Ir4NXD3UBIu-SNSzBnm1-d-XeCn6LVFH",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 12,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "2b3e76cd-2064-479b-a8bc-c038764c48e4",
+      "categoryId": "376ab645-2619-4e60-ba6a-60c7b7e3f873",
+      "name": {
+        "en": "Speshl cappadocia Mojito"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1m-SqftCa3O6ElFQi2yl5LvtPtnar5PhU",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 12,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "7ac4f130-a94f-40e9-b4c2-a948f5eef961",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Mojito Redbull"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1CqqMP2ojNciMKF-cg34oRy8ZrRhLiuGR",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 12,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "28710bbb-9ffb-4458-b0e8-c576d463da5c",
+      "categoryId": "395f76bf-2fe3-419a-be02-dd9b8bfd8d24",
+      "name": {
+        "en": "Berry Shake"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1OFtMrG7574-HLsW8dSWCG2MoSURTCYwm",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 12,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "119e29d8-e5f9-43d7-a856-c29a6b658a17",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Hot Chocolate"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "12sety7x5QcJFUNV3wcsW6OM54xDJ4Nnu",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 13,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "4b159216-58d6-427f-97f4-e87da224184b",
+      "categoryId": "aa4778e4-1ef6-4a6d-abae-e68c5caaed7d",
+      "name": {
+        "en": "Special Redbull Cappadocia"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 5000,
+      "compareAtPrice": null,
+      "imageFileId": "1pLyEK0BalfxLbN75_aWsJT4ivOS0Z3_h",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 13,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "321e5ace-8a3b-433d-b5b7-6e3a31f0a074",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "White Chocolate"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1DS8HKNz7_s6_H4JuDrilt6u0bI2yf_Tw",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 14,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "30c544f3-3e4e-4d43-a475-9ff754e88c90",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Nescafe"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 3000,
+      "compareAtPrice": null,
+      "imageFileId": "1kSDBxCMY55iN_Yab8Wv9mLplzBamQON7",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 15,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "5abad0b3-362e-4b89-93fd-4f01ce34cfca",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Milk"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 2000,
+      "compareAtPrice": null,
+      "imageFileId": "1Z-Nn7dZbKYHAx-HpUNUi8NefINc-frcG",
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 16,
+      "galleryUrls": [],
+      "isVisible": true
+    },
+    {
+      "id": "4b57c6d5-24df-492d-b11a-cbfb4165ebec",
+      "categoryId": "93a5d462-ca22-49c7-abaa-4a00d12e5c9c",
+      "name": {
+        "en": "Coffee Double"
+      },
+      "shortDescription": {},
+      "fullDescription": {},
+      "price": 6000,
+      "compareAtPrice": null,
+      "imageFileId": null,
+      "galleryFileIds": [],
+      "tags": [],
+      "dietaryLabels": [],
+      "allergens": [],
+      "variations": [],
+      "addOns": [],
+      "isAvailable": true,
+      "isFeatured": false,
+      "sortOrder": 17,
+      "galleryUrls": [],
+      "isVisible": true
+    }
+  ]
+}
