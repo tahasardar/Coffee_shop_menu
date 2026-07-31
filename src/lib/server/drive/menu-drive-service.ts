@@ -168,8 +168,12 @@ type PublicMenuProjection = {
   assets: PublicAssetRecord[];
   createdFileIds: string[];
   privateSourceFileIds: string[];
-  /** Sources whose public copy was uploaded during this projection. */
-  newlyCopiedSourceFileIds: string[];
+  /**
+   * Private sources owed a permission sweep: those whose copy was uploaded
+   * this projection, plus any the previously persisted memo does not vouch
+   * for — which retries sources whose post-sweep bookkeeping failed to save.
+   */
+  sweepSourceFileIds: string[];
   /** Fresh memo for the next publish; contains only currently referenced sources. */
   projectionCache: PublicAssetProjectionCache;
 };
@@ -1167,14 +1171,14 @@ export class MenuDriveService {
     }
 
     /*
-      Only sources whose public copy was uploaded this round join the
-      permission sweep. Unchanged images were already swept the publish that
-      copied them, and re-walking a hundred untouched files added hundreds of
-      sequential Drive calls to every publish.
+      The permission sweep covers sources that were copied this round or that
+      the persisted memo does not vouch for — everything else was swept by the
+      publish that copied it. Re-walking a hundred untouched files added
+      hundreds of sequential Drive calls to every publish.
     */
     const cleanupQueue = new Set([
       ...parsedSetup.pendingAssetCleanupFileIds,
-      ...projection.newlyCopiedSourceFileIds,
+      ...projection.sweepSourceFileIds,
     ]);
     const unresolvedCleanup = await this.makeAssetsPrivate(
       cleanupQueue,
@@ -1792,22 +1796,32 @@ export class MenuDriveService {
         };
       }
       if (cacheHit && isPrivateOriginal) {
+        /*
+          The fast path is only taken when the listed copy itself corroborates
+          the memo: a public copy is byte-identical to its source, so their
+          md5Checksums must agree. A vanished or contradicting copy falls
+          through to the slow path below, which hashes the bytes it actually
+          uploads — uploading under a remembered name without hashing could
+          publish content whose name and manifest entry lie about its hash.
+        */
         const name = `${cached.sha256}${extensionForMimeType(cached.mimeType)}`;
-        const copy = await resolvePublicCopy(name, cached.mimeType, async () => {
-          // The copy vanished; only then are the bytes actually needed.
-          const download = await this.drive.downloadFile(fileId);
-          return download.bytes;
-        });
-        return {
-          sourceId: fileId,
-          sourceMd5: file.md5Checksum,
-          publicFile: copy.file,
-          mimeType: cached.mimeType,
-          size: cached.size,
-          digest: cached.sha256,
-          isPrivateOriginal: true,
-          created: copy.created,
-        };
+        const listedCopy = copiesByName.get(name);
+        const corroborated =
+          listedCopy !== undefined &&
+          (listedCopy.md5Checksum === undefined ||
+            listedCopy.md5Checksum === file.md5Checksum);
+        if (corroborated) {
+          return {
+            sourceId: fileId,
+            sourceMd5: file.md5Checksum,
+            publicFile: listedCopy,
+            mimeType: cached.mimeType,
+            size: cached.size,
+            digest: cached.sha256,
+            isPrivateOriginal: true,
+            created: false,
+          };
+        }
       }
 
       const download = await this.drive.downloadFile(fileId);
@@ -1850,35 +1864,53 @@ export class MenuDriveService {
     };
 
     const projected: ProjectedRef[] = [];
-    try {
-      // Bounded parallelism: enough to hide round-trip latency, small enough
-      // to stay under Drive's per-user rate limits with the adapter's retries.
-      const CHUNK = 6;
-      for (let index = 0; index < referencedFileIds.length; index += CHUNK) {
-        projected.push(
-          ...(await Promise.all(
-            referencedFileIds.slice(index, index + CHUNK).map(projectOne),
-          )),
-        );
-      }
-    } catch (error) {
-      await Promise.allSettled(
-        createdFileIds.map((createdId) => this.drive.trashFile(createdId)),
+    // Bounded parallelism: enough to hide round-trip latency, small enough
+    // to stay under Drive's per-user rate limits with the adapter's retries.
+    const CHUNK = 6;
+    for (let index = 0; index < referencedFileIds.length; index += CHUNK) {
+      /*
+        allSettled, not all: a sibling's upload may still be in flight when one
+        item fails, and its copy id is only recorded after the upload resolves.
+        Trashing on the first rejection would run the cleanup pass before that
+        id exists, stranding an anyone-readable copy of a private image that no
+        later publish would ever retire. Waiting for the whole chunk (each item
+        awaits its own copy resolution) guarantees the cleanup sees every id.
+      */
+      const settled = await Promise.allSettled(
+        referencedFileIds.slice(index, index + CHUNK).map(projectOne),
       );
-      throw error;
+      const failure = settled.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === "rejected",
+      );
+      if (failure) {
+        await Promise.allSettled([...copyByName.values()]);
+        await Promise.allSettled(
+          createdFileIds.map((createdId) => this.drive.trashFile(createdId)),
+        );
+        throw failure.reason;
+      }
+      for (const result of settled) {
+        if (result.status === "fulfilled") projected.push(result.value);
+      }
     }
 
     const assetsByPublicId = new Map<string, PublicAssetRecord>();
     const replacements = new Map<string, string>();
     const privateSourceFileIds = new Set<string>();
-    const newlyCopiedSourceFileIds = new Set<string>();
+    const sweepSourceFileIds = new Set<string>();
     const projectionCache: PublicAssetProjectionCache = {};
     let totalBytes = 0;
 
     for (const ref of projected) {
       replacements.set(ref.sourceId, ref.publicFile.id);
       if (ref.isPrivateOriginal) privateSourceFileIds.add(ref.sourceId);
-      if (ref.created) newlyCopiedSourceFileIds.add(ref.sourceId);
+      if (
+        ref.isPrivateOriginal &&
+        (ref.created || previousCache[ref.sourceId] === undefined)
+      ) {
+        sweepSourceFileIds.add(ref.sourceId);
+      }
       if (ref.sourceMd5) {
         projectionCache[ref.sourceId] = {
           md5: ref.sourceMd5,
@@ -1913,7 +1945,7 @@ export class MenuDriveService {
       assets: [...assetsByPublicId.values()],
       createdFileIds,
       privateSourceFileIds: [...privateSourceFileIds],
-      newlyCopiedSourceFileIds: [...newlyCopiedSourceFileIds],
+      sweepSourceFileIds: [...sweepSourceFileIds],
       projectionCache,
     };
   }

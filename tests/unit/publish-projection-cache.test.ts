@@ -210,6 +210,126 @@ describe("publish projection cache", () => {
     expect(copy.parents).toContain(rehydrated.publishedAssetsFolderId);
   });
 
+  it("trashes every copy created before a mid-chunk failure, even in-flight ones", async () => {
+    const adapter = new MockDriveAdapter();
+    const service = new MenuDriveService(adapter);
+    const setup = await service.setup();
+
+    const goodImage = await service.uploadImage(setup, {
+      kind: "items",
+      name: "Espresso.jpg",
+      mimeType: "image/webp",
+      bytes: webpA,
+    });
+
+    // A managed file that is neither a public copy nor a private image, so its
+    // projection fails with "forbidden" while the good photo's copy uploads.
+    const badRef = setup.settingsFileId;
+
+    // Delay uploads so the failure races a genuinely in-flight copy upload —
+    // the regression trashed only ids recorded before the first rejection.
+    const realUpload = adapter.uploadFile.bind(adapter);
+    vi.spyOn(adapter, "uploadFile").mockImplementation(async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return realUpload(input);
+    });
+
+    const categoryId = crypto.randomUUID();
+    const draft = menuDraftSchema.parse({
+      ...mockDraftMenu,
+      updatedAt: "2026-07-30T12:00:00.000Z",
+      categories: [
+        {
+          id: categoryId,
+          name: { en: "Hot Coffee" },
+          description: {},
+          imageFileId: badRef,
+          sortOrder: 0,
+          isVisible: true,
+        },
+      ],
+      items: [
+        {
+          id: crypto.randomUUID(),
+          categoryId,
+          name: { en: "Espresso" },
+          shortDescription: {},
+          fullDescription: {},
+          price: 2000,
+          imageFileId: goodImage.id,
+          galleryFileIds: [],
+          galleryUrls: [],
+          tags: [],
+          dietaryLabels: [],
+          allergens: [],
+          variations: [],
+          addOns: [],
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isVisible: true,
+        },
+      ],
+    });
+
+    await expect(
+      service.publishDraft(setup, draft, {
+        ...(await etags(adapter, setup)),
+        now: new Date("2026-07-30T13:00:00.000Z"),
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+
+    // No anyone-readable copy of the private photo may survive the abort.
+    const liveCopies = adapter
+      .snapshot()
+      .filter(
+        (file) =>
+          file.metadata.trashed !== true &&
+          file.metadata.parents.includes(setup.publishedAssetsFolderId) &&
+          file.metadata.appProperties.role === "public-asset",
+      );
+    expect(liveCopies).toEqual([]);
+  });
+
+  it("re-sweeps sources the persisted memo does not vouch for", async () => {
+    const adapter = new MockDriveAdapter();
+    const service = new MenuDriveService(adapter);
+    const setup = await service.setup();
+
+    const image = await service.uploadImage(setup, {
+      kind: "items",
+      name: "Espresso.jpg",
+      mimeType: "image/webp",
+      bytes: webpA,
+    });
+    const draft = draftWithImages([{ name: "Espresso", fileId: image.id }]);
+    await service.publishDraft(setup, draft, {
+      ...(await etags(adapter, setup)),
+      now: new Date("2026-07-30T13:00:00.000Z"),
+    });
+
+    // Simulate a failed settings persist: the copy exists, but the memo entry
+    // for the source was never saved.
+    const settings = (await adapter.downloadJson(
+      setup.settingsFileId,
+    )) as Record<string, unknown>;
+    await adapter.updateJsonFile(setup.settingsFileId, {
+      ...settings,
+      publicAssetProjectionCache: {},
+    });
+
+    const rehydrated = await loadFreshSetup(service);
+    const listPermissions = vi.spyOn(adapter, "listPermissions");
+    await service.publishDraft(rehydrated, draft, {
+      ...(await etags(adapter, rehydrated)),
+      now: new Date("2026-07-30T14:00:00.000Z"),
+    });
+
+    // The unvouched source is swept again instead of being silently skipped.
+    const swept = listPermissions.mock.calls.map(([fileId]) => fileId);
+    expect(swept).toContain(image.id);
+  });
+
   it("keeps old settings files readable (cache field absent)", () => {
     const legacyId = (label: string) => `legacy_${label}`.padEnd(24, "0");
     const parsed = menuDriveSettingsSchema.parse({
