@@ -368,6 +368,17 @@ function DynamicMenuImage({
   priority?: boolean;
 }) {
   const [source, setSource] = useState(src || fallback);
+  const [renderedSrc, setRenderedSrc] = useState(src);
+
+  // The detail dialog reuses one instance for whichever item is opened, and a
+  // useState initialiser only runs on first mount — so without this reset the
+  // first item's photo stays on screen for every item opened afterwards.
+  // Adjusting state during render is React's supported way to react to a
+  // changed prop, and avoids the extra paint an effect would cause.
+  if (src !== renderedSrc) {
+    setRenderedSrc(src);
+    setSource(src || fallback);
+  }
 
   return (
     <Image
@@ -787,7 +798,9 @@ function OpeningHoursPanel({
                 : row.periods
                     .map(
                       (period) =>
-                        `${clockLabel(period.opens, locale)} – ${clockLabel(period.closes, locale)}`,
+                        `${clockLabel(period.opens, locale)} – ${clockLabel(period.closes, locale, {
+                            asClosingTime: true,
+                          })}`,
                     )
                     .join(", ")}
             </span>
@@ -1375,7 +1388,9 @@ export function PublicMenuExperience({
               <span aria-hidden="true" />
               {status.isOpen ? labels.open : labels.closed}
               {status.isOpen && status.closes
-                ? ` · ${labels.until} ${clockLabel(status.closes, locale)}`
+                ? ` · ${labels.until} ${clockLabel(status.closes, locale, {
+                    asClosingTime: true,
+                  })}`
                 : ""}
             </div>
             <p className="pm-hero-overline">
