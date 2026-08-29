@@ -354,6 +354,18 @@ function displayTag(
   return TAG_TRANSLATIONS[tag.toLocaleLowerCase("en")]?.[locale] || tag;
 }
 
+/**
+ * Menu photos are already WebP, resized at upload to the largest size any
+ * layout uses, and served from our own route with a one-year immutable cache.
+ * Running them through Vercel's optimizer re-encodes work that is already done
+ * and bills a transformation per width *per format* — which is what exhausted
+ * the monthly quota. Only remote images, which we do not control, still go
+ * through it.
+ */
+function isPreOptimizedAsset(source: string): boolean {
+  return /^https?:\/\//i.test(source) || source.startsWith("/api/");
+}
+
 function DynamicMenuImage({
   src,
   fallback,
@@ -387,7 +399,7 @@ function DynamicMenuImage({
       fill
       sizes={sizes}
       priority={priority}
-      unoptimized={/^https?:\/\//i.test(source)}
+      unoptimized={isPreOptimizedAsset(source)}
       onError={() => setSource(fallback)}
     />
   );
@@ -1045,7 +1057,7 @@ export function SiteFooter({
                 alt=""
                 fill
                 sizes="46px"
-                unoptimized={/^https?:\/\//i.test(logoUrl)}
+                unoptimized={isPreOptimizedAsset(logoUrl)}
               />
             ) : (
               <Coffee size={23} strokeWidth={1.35} />
@@ -1316,7 +1328,7 @@ export function PublicMenuExperience({
                 fill
                 loading="eager"
                 sizes="42px"
-                unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
+                unoptimized={isPreOptimizedAsset(menu.business.logoUrl)}
               />
             </span>
           ) : (
@@ -1372,7 +1384,7 @@ export function PublicMenuExperience({
                   fill
                   loading="eager"
                   sizes="76px"
-                  unoptimized={/^https?:\/\//i.test(menu.business.logoUrl)}
+                  unoptimized={isPreOptimizedAsset(menu.business.logoUrl)}
                 />
               ) : (
                 <>
