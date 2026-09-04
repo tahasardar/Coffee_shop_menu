@@ -473,17 +473,28 @@ export function formatMenuPrice(
     : `${number}\u00a0${symbol}`;
 }
 
-export function clockLabel(time: string, locale: string): string {
+export function clockLabel(
+  time: string,
+  locale: string,
+  options: { asClosingTime?: boolean } = {},
+): string {
   if (!/^\d{2}:\d{2}$/.test(time)) return time;
-  const [hour, minute] = time.split(":").map(Number);
+  const [rawHour, minute] = time.split(":").map(Number);
+  /*
+    Midnight is stored as "00:00", which as a closing time reads as the start of
+    the day rather than the end of it — a cafe open until midnight appeared to
+    close at 00:00. End-of-day is shown as 24:00 on the 24-hour clock, and as
+    12 AM where a day-part marker is used.
+  */
+  const hour =
+    options.asClosingTime && rawHour === 0 && minute === 0 ? 24 : rawHour;
   /*
     Intl has no Kurdish data, so Badini used to be routed through `ar-IQ` and
     rendered Arabic day-part markers ("ص"/"م") inside a Kurdish menu. Rather
     than invent Badini abbreviations, it uses an unambiguous 24-hour clock.
   */
   if (locale === "kmr") {
-    const normalizedHour = hour === 24 ? 0 : hour;
-    return `${String(normalizedHour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
   }
   const date = new Date(2020, 0, 1, hour === 24 ? 0 : hour, minute);
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-IQ" : "en-US", {

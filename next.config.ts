@@ -20,7 +20,13 @@ const nextConfig: NextConfig = {
   compress: true,
   images: {
     formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 86_400,
+    /*
+      A one-day TTL made Vercel re-transform every still-optimized image daily,
+      which is a recurring bill for images that never change. Menu photos are
+      content-addressed — a new image gets a new file ID and therefore a new
+      URL — so a long TTL cannot serve stale content.
+    */
+    minimumCacheTTL: 31_536_000,
     qualities: [50, 65, 75, 85, 95],
   },
   experimental: {
